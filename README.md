@@ -50,6 +50,8 @@ the approver's identity check off. The screen says so.
 5. Go back to the first tab: the sheet is signed. Then open http://localhost:8800/seal/ to test the signature.
 
 **Start over** on the signed screen, or `curl -X POST http://localhost:8800/api/admin/reset`, clears the run.
+Only one browser can be the approver at a time: if the phone page says it can look but not sign, run that command and
+open the link again.
 
 Live mode needs the keys named in [.env.example](.env.example) and a public https address; there the identity check
 is required before signing. See [Running it live](docs/design.md#running-it-live).
