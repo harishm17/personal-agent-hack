@@ -74,7 +74,7 @@ def events(receipts: list, seal: dict) -> list:
                 n = "%d cart%s" % (len(carts), "" if len(carts) == 1 else "s")
                 out.append({"at": carts[0].get("created_at") or r["at"], "from": "agent", "to": "stores" if sent else "agent",
                             "text": n + " created" if sent else "replay: %s prepared, no store called" % n})
-                checked = [c for c in carts if "lines_checked" in c]
+                checked = [c for c in carts if "lines_checked" in c] if sent else []  # in replay there is no store's cart to compare
                 if checked:
                     ok = sum(1 for c in checked if c["lines_checked"] and not c.get("line_differences"))
                     out.append({"at": carts[0].get("created_at") or r["at"], "from": "stores" if sent else "agent", "to": "agent", "bad": ok < len(checked),

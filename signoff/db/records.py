@@ -8,6 +8,7 @@ import json
 import logging
 import threading
 
+from signoff import config
 from signoff.db import conn, schema
 
 log = logging.getLogger("signoff.db")
@@ -167,8 +168,10 @@ def _loop() -> None:
 
 
 def write(state: dict) -> None:
-    """Queue this state for SingleStore. Never raises, never waits."""
+    """Queue this state for SingleStore. Never raises, never waits. Does nothing when no database is configured."""
     global _pending, _worker
+    if not config.have("SINGLESTORE_HOST"):
+        return
     try:
         with _lock:
             _pending = state
