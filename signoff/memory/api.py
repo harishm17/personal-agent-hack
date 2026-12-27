@@ -1,4 +1,4 @@
-"""MEMORY routes. Both are GET and change nothing on the sheet."""
+"""The memory's routes. Both are GET and change nothing on the sheet."""
 from fastapi import APIRouter
 
 from signoff.memory import meaning, recalling, store

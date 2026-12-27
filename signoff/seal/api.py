@@ -1,5 +1,5 @@
 """GET /api/seal/proof: everything a browser needs to check the approver's signature for itself, and the run's signing
-events in order. Read-only, composed from what ENGINE and SIGN already hold; nothing here writes state.
+events in order. Read-only, composed from what the engine and `signoff.sign` already hold; nothing here writes state.
 
 How the signature works (signoff/sign/verify.py, web/phone/index.html, signoff/engine/state.py):
 - the fingerprint is the SHA-256, in hex, of the UTF-8 bytes of the canonical sheet (`canonical`, exactly as given here);
@@ -13,6 +13,7 @@ import json
 from fastapi import APIRouter
 
 from signoff import config
+from signoff.store.replay import nothing_sent
 
 router = APIRouter()
 LANES = ("phone", "agent", "stores")
@@ -69,13 +70,14 @@ def events(receipts: list, seal: dict) -> list:
             out.append({"at": r["at"], "from": "agent", "to": "agent", "text": "verified with the public key"})
             carts = [c for c in (seal or {}).get("carts", []) if c.get("cart_url") or c.get("cart_id")]
             if carts:
-                replay = all(c.get("mode") == "replay" for c in carts)
-                out.append({"at": carts[0].get("created_at") or r["at"], "from": "agent", "to": "stores",
-                            "text": "%d cart%s created%s" % (len(carts), "" if len(carts) == 1 else "s", " · replay" if replay else "")})
-                checked = [c for c in carts if "lines_checked" in c]
+                sent = not nothing_sent(carts)
+                n = "%d cart%s" % (len(carts), "" if len(carts) == 1 else "s")
+                out.append({"at": carts[0].get("created_at") or r["at"], "from": "agent", "to": "stores" if sent else "agent",
+                            "text": n + " created" if sent else "replay: %s prepared, no store called" % n})
+                checked = [c for c in carts if "lines_checked" in c] if sent else []  # in replay there is no store's cart to compare
                 if checked:
-                    ok = sum(1 for c in checked if c["lines_checked"])
-                    out.append({"at": carts[0].get("created_at") or r["at"], "from": "stores", "to": "agent", "bad": ok < len(checked),
+                    ok = sum(1 for c in checked if c["lines_checked"] and not c.get("line_differences"))
+                    out.append({"at": carts[0].get("created_at") or r["at"], "from": "stores" if sent else "agent", "to": "agent", "bad": ok < len(checked),
                                 "text": "cart lines match the signed picks · %d of %d" % (ok, len(checked))})
     for e in out:
         e.pop("what", None)
@@ -87,7 +89,7 @@ def events(receipts: list, seal: dict) -> list:
 def summary(canonical: str, sheet_hash: str | None, name: str | None) -> dict:
     """The one line for every place the signing shows: counted from the canonical sheet itself, with the fingerprint's
     short code (the first twelve hex characters in fours). The phone and the screen can compute the same from their own
-    copy of the canonical sheet and its hash; the rule is in NOTES/SCREEN.md and NOTES/SIGN.md."""
+    copy of the canonical sheet and its hash; the rule is in docs/design.md."""
     lines = json.loads(canonical)["lines"]
     picks = [l["pick"] for l in lines if l.get("pick")]
     n = {"limits": sum(len(l["limits"]) for l in lines),
@@ -99,13 +101,13 @@ def summary(canonical: str, sheet_hash: str | None, name: str | None) -> dict:
                                                         word("picks", "pick"), n["total_cents"] / 100)}
 
 
-NOT_HER_KEY = ("unsigned", "no_key")  # refusals SIGN raises before or at the signature check (signoff/sign/verify.py)
+NOT_HER_KEY = ("unsigned", "no_key")  # refusals raised before or at the signature check (signoff/sign/verify.py)
 
 
 def refused(receipts: list) -> list:
     """Every request the server refused in this run, from the receipt chain, oldest first:
     [{n, at, request, limit_id, value, code, words, why, her_key}]. `words` is the server's own sentence and `code` its
-    own code, as the receipt holds them. `her_key`: False when the refusal is one SIGN raises before a signature has
+    own code, as the receipt holds them. `her_key`: False when the refusal is one raised before a signature has
     verified, True when it can only be raised after one has, None when the receipt does not say. The receipt does not
     record where a request came from, nor its HTTP status."""
     out = []
@@ -122,7 +124,7 @@ def refused(receipts: list) -> list:
 
 
 def compose(state: dict, canonical: str, key, receipts: list, identity_required: bool) -> dict:
-    """The proof from the engine's state, the canonical sheet, SIGN's enrolled key (or None) and the receipt chain."""
+    """The proof from the engine's state, the canonical sheet, the enrolled key (or None) and the receipt chain."""
     seal, sheet = state.get("seal") or {}, state["sheet"]
     sig = seal.get("signature") or None
     return {

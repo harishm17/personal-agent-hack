@@ -1,4 +1,4 @@
-"""The one server process. Integrator-owned: streams add routes in their own router module, never here.
+"""The one server process. Each part of the app adds its routes in its own router module, never here.
 
 Run: uv run uvicorn signoff.app:app --port 8800 --reload
 """
@@ -8,13 +8,13 @@ import json
 import pathlib
 import secrets
 
-from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
+from signoff import config  # noqa: F401  (loads the keys files into the environment before any other module reads it)
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-load_dotenv(ROOT / ".env")
 
 app = FastAPI(title="Sign-Off")
 
@@ -44,8 +44,8 @@ async def admin_guard(request, call_next):
                                      "the app, or needs X-Admin-Token."}, status_code=403)
     return await call_next(request)
 
-# Each stream owns one router module. A module that is missing or broken is skipped and reported at
-# /api/health, so one stream's error never stops the others' pages from loading.
+# One router module per part of the app. A module that is missing or broken is skipped and reported at
+# /api/health, so one part's error never stops the others' pages from loading.
 ROUTERS = ["signoff.engine.api", "signoff.store.api", "signoff.sign.api"]
 OPTIONAL_ROUTERS = ["signoff.airbyte.api", "signoff.relay.api", "signoff.trail.api", "signoff.memory.api", "signoff.talk.api", "signoff.graph.api", "signoff.reviews.api", "signoff.seal.api"]  # added tools: missing or broken never fails health
 LOADED, FAILED = [], {}
@@ -79,6 +79,12 @@ if "signoff.engine.api" not in LOADED:
 @app.get("/")
 def screen():
     return FileResponse(ROOT / "web" / "screen" / "index.html")
+
+
+@app.get("/favicon.svg", include_in_schema=False)
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon():
+    return FileResponse(ROOT / "web" / "favicon.svg", media_type="image/svg+xml")
 
 
 @app.get("/phone")

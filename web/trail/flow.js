@@ -54,7 +54,7 @@ function html(f) {
   const sig = f.signature;
   return `<div class="fl-head"><span class="fl-title">${esc(f.title)}</span><button class="fb link" data-left-open>What left</button><span class="grow"></span><span class="cap" id="fl-clock"></span>
       <button class="fb" data-step="-1" aria-label="Step back">‹</button><button class="fb" data-play aria-label="Play or pause">▶ Play</button><button class="fb" data-step="1" aria-label="Step on">›</button></div>
-    <div class="fl-scale"><div class="fl-stage" id="fl-stage">
+    <div class="fl-scroll" role="group" aria-label="The picture"><div class="fl-scale"><div class="fl-stage" id="fl-stage">
       <div class="fl-rail" role="group" aria-label="The steps of the run">${rail}</div>
       <div class="fl-cols">
         <div class="fl-col"><div class="cap up">What each party said</div>${orderCard}${homeCards}${pageCard}</div>
@@ -72,7 +72,7 @@ function html(f) {
       <div class="cap up" data-s="6">Memory · each fact has an owner</div>
       <div class="fl-mem">${f.memory ? f.memory.map(slot).join("") : none("No memory record")}</div>
       <svg class="fl-lines" id="fl-lines" aria-hidden="true"></svg>
-    </div></div>`;
+    </div></div></div>`;
 }
 /** The draft with the spans the guard removed shown in it, in the order they stand. */
 function draftHtml(t) {
@@ -87,7 +87,7 @@ function draftHtml(t) {
 }
 
 /** To the store's own agent: the draft, the guard as a line the message crosses, the store's reply.
- *  With a guard record (TALK's), the removed spans stop at the line; without one, the question and reply as saved. */
+ *  With a guard record, the removed spans stop at the line; without one, the question and reply as saved. */
 function guardRow(f) {
   const t = f.talk, a = f.asked;
   if (!t && !a) return "";
@@ -261,6 +261,7 @@ function fit() {
   const scale = root.querySelector(".fl-scale"), stage = document.getElementById("fl-stage");
   if (!scale || !stage) return;
   const k = Math.min(1, scale.clientWidth / W);
+  scale.parentElement.tabIndex = innerWidth <= 900 ? 0 : -1;        // a frame that scrolls can be reached and moved with the keys
   stage.style.transform = `scale(${k})`;
   scale.style.height = stage.offsetHeight * k + "px";
 }

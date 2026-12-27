@@ -1,9 +1,9 @@
 """Carts for the signed picks, one per store, with the lines the store reports.
 
 Same calls as `signoff.store.cart.create_carts` (create_cart only, through `signoff.store.ucp`), but each result also
-carries `lines` (variant id, quantity, unit price in cents, title) and `currency` from the store's own reply, so SIGN
-can compare what the store put in the cart with what was signed. In replay mode no cart exists and the reply has no
-lines; the result says so (`lines` is None) and the comparison is reported as not made. If STORE's create_carts later
+carries `lines` (variant id, quantity, unit price in cents, title) and `currency` from the store's own reply, so api.py
+can compare what the store put in the cart with what was signed. In replay mode no cart exists: the lines
+are the ones a store would be asked for, from the saved pages, and the result says `mode: "replay"`. If `create_carts` later
 returns `lines` itself, `signoff/sign/api.py::get_cart` can point back at it."""
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Senso's background check runs for the active sheet at start and after a switch, with no phone open (G21)."""
+"""Senso's background check runs for the active sheet at start and after a switch, with no phone open."""
 from signoff.sign import api, senso
 
 from .sheet4_state import build as build4

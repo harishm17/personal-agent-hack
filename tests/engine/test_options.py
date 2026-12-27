@@ -1,4 +1,4 @@
-"""An option's own name is a statement about it; a statement about another size is not (E26)."""
+"""An option's own name is a statement about it; a statement about another size is not."""
 import json
 import pathlib
 

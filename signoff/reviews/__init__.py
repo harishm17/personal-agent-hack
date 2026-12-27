@@ -1,4 +1,4 @@
-"""The REVIEWS stream: what the web says about the products that pass, kept only as exact quotes with their source."""
+"""Reviews: what the web says about the products that pass, kept only as exact quotes with their source."""
 
 MINIMUM_REVIEWS = 5
 

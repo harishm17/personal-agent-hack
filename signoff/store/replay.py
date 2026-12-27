@@ -52,6 +52,11 @@ def ask_business(store: str, query: str) -> dict:
     return {"answer": {"plain": rec["answer"]}, "mode": "replay", "saved_question": rec.get("question")}
 
 
+def nothing_sent(carts) -> bool:
+    """True when every cart record comes from replay: the lines were worked out, no store was called, no cart exists."""
+    return bool(carts) and all(c.get("mode") == "replay" for c in carts)
+
+
 def create_cart(store: str, items: list[tuple[str, int]]) -> dict:
     """No cart is created at the store: the continue_url is the first product's page, the id is derived and labelled. The lines
     come back in the store's own shape (line_items with item id, title, price in cents, quantity)."""

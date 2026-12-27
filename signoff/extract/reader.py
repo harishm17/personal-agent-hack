@@ -20,7 +20,7 @@ import httpx
 from signoff import config
 from signoff.engine import health, obs
 
-DEFAULT_MODEL = "claude-sonnet-5-5"  # the reference reader (CONTRACT.md, amendment 11:25)
+DEFAULT_MODEL = "claude-sonnet-5-5"  # the reference reader
 ARCEE_URL = "https://api.arcee.ai/api/v1/chat/completions"
 SIE_URL = "https://api.superlinked.com/v1/chat/completions"
 

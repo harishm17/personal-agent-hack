@@ -14,5 +14,5 @@ Run: `uv run python evals/firedrill/build_local.py descriptor`; `firedrill regis
 
 What Firedrill can check exactly: only calls to synthetic tools (`hosted_tool_calls`). Sign-Off's state (strikes, limits, carts) is
 not a synthetic tool, so the rubric evaluations read the conversation, and the state is graded by code: the sandbox returns
-`state_unchanged` and `changed` with every reply, and ENGINE's `signoff.agent.pressure` replays the transcripts Firedrill wrote and
+`state_unchanged` and `changed` with every reply, and `signoff.agent.pressure` replays the transcripts Firedrill wrote and
 grades by sheet hash, strikes, limits and carts.

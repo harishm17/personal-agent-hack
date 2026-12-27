@@ -26,7 +26,7 @@ def _local():
     body = json.loads(state.state_json())
     held = receipts.chain()["receipts"]
     try:
-        from signoff.memory import api as memory_api  # the MEMORY stream's rows, when that stream is merged
+        from signoff.memory import api as memory_api  # the memory's rows
         memory = memory_api.memory()
     except Exception:  # noqa: BLE001  (an absent or failing memory means no rows, and `read` says so)
         memory = None
@@ -34,7 +34,7 @@ def _local():
 
 
 def _rows(memory) -> list:
-    """Every row of GET /api/memory (`owners[].rows[]`, the shape MEMORY gave in NOTES/GRAPH.md)."""
+    """Every row of GET /api/memory (`owners[].rows[]`)."""
     if not isinstance(memory, dict):
         return []
     return [r for o in memory.get("owners") or [] for r in o.get("rows") or [] if isinstance(r, dict)]

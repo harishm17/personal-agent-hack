@@ -1,5 +1,5 @@
 """How far each reader agrees with the reference reader on the same products. Agreement, not accuracy:
-nobody hand-read these pages; the reference is `claude-sonnet-5-5` (CONTRACT.md, amendment 11:25).
+nobody hand-read these pages; the reference is `claude-sonnet-5-5`.
 
     uv run python -m signoff.extract.score            # prints the table, writes data/figures/_runs/comparison.json
     uv run python -m signoff.extract.score --detail   # also every figure where a reader differs

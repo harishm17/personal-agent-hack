@@ -1,6 +1,6 @@
 """The sheet's state, held in memory and recomputed by code on every change.
 
-Signatures are fixed by CONTRACT.md "In-process calls". The dict returned by these functions is shared:
+The rules it follows are written out in docs/design.md. The dict returned by these functions is shared:
 read it, do not change it. Limits and strikes change only through `apply_issuer`, which `signoff.sign`
 calls after it has verified a signed request. Nothing here is reachable from a model.
 """
@@ -18,6 +18,7 @@ import time
 from signoff import config
 from signoff.engine import health, obs, options, paths, planted, receipts, rules
 from signoff.extract import spans
+from signoff.store.replay import nothing_sent
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
 DATA, FIXTURES, SHEETS = ROOT / "data", ROOT / "fixtures", ROOT / "sheets"
@@ -180,7 +181,7 @@ _raw_cache = {}
 def _load_variants(pool, from_data):
     """What the store says about each candidate's option: `{(store, product_id, variant_id): {...}}`. The option's
     title, how many options are on sale and the other options' names come from the pool row; the currency from
-    the store's own reply as STORE cached it (raw/), USD being what every store here answers in."""
+    the store's own reply as saved with the pool (raw/), USD being what every store here answers in."""
     if not from_data:
         return {}
     currency, raw = {}, _dirs()[0] / "raw"
@@ -250,7 +251,7 @@ def _load_second(pool, from_data):
 
 
 def _require_agreement(figures, second, strict=True):
-    """Both readers must agree (E27): a statement of the reference counts only when the second reader, on its
+    """Both readers must agree: a statement of the reference counts only when the second reader, on its
     own, reports the same number(s) for that figure on that page. Where they report different numbers, or only
     one of them reports the figure, the statement is kept and shown but cannot be compared: the check is
     unclear, with the reason. A found quote shows where a number came from; two readers agreeing is what
@@ -290,7 +291,7 @@ def _require_agreement(figures, second, strict=True):
 
 
 def _option_names(pool, figures, sheet):
-    """An option's own name is a statement about it, and a statement about another size is not (the E26 rule).
+    """An option's own name is a statement about it, and a statement about another size is not.
 
     For a candidate that is one option of a product whose name states a figure ("18 Inch"): the name becomes a
     statement of that figure with its span in the candidate's text; page statements that give the same value,
@@ -645,7 +646,7 @@ def _seal(state, current_hash):
 
 def _attach(state):
     """Adds what is not a rule: who signed, the carts, the issuer's key and the text checks."""
-    carts = {c.get("store"): c for c in (_s.get("seal") or {}).get("carts", []) if c.get("cart_url")}
+    carts = {c.get("store"): c for c in (_s.get("seal") or {}).get("carts", []) if c.get("cart_url") and c.get("mode") != "replay"}
     variants, replies = _s.get("variants") or {}, (_s.get("extras") or {}).get("delivery_replies") or {}
     wanted = {l["id"]: l.get("quantity", 1) for l in _s["sheet"]["lines"]}
     for line in state["lines"]:
@@ -951,7 +952,7 @@ def _key_id(action):
 
 def _open_for_changes():
     if _s.get("seal"):
-        raise EngineError("this sheet is signed and its carts exist; reset to start again", 409)
+        raise EngineError("this sheet is signed; reset to start again", 409)
     held = _s.get("signing")
     if held and time.time() < held["until"]:
         raise EngineError("the sheet is being signed right now (hash %s); try again in a moment" % held["sheet_hash"][:12], 409)
@@ -1191,11 +1192,13 @@ def mark_signed(signature: dict, carts: list) -> dict:
         at = signature.get("at") or signature.get("signed_at") or _now()
         if again:  # the same signature again, when a store that had not answered now has: the time of signing stands
             at = again["signed_at"]
-        made = [c for c in carts if c.get("cart_url")]
+        made = [c for c in carts if c.get("cart_url") and c.get("mode") != "replay"]
         waiting = [c for c in carts if c.get("mode") == "pending"]
         failed = [c for c in carts if c.get("mode") == "failed"]
         n = len(made)
-        text = "Signed by %s at %s. %d cart%s created." % (name, str(at)[11:16] or at, n, "" if n == 1 else "s")
+        text = "Signed by %s at %s. " % (name, str(at)[11:16] or at)
+        text += "Replay: no store was called and no cart exists." if nothing_sent(carts) else \
+            "%d cart%s created." % (n, "" if n == 1 else "s")
         if waiting:
             text += " %d store%s not answered yet." % (len(waiting), " has" if len(waiting) == 1 else "s have")
         if failed:

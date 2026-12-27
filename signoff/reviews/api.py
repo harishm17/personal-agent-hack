@@ -1,4 +1,4 @@
-"""Routes of the REVIEWS stream. The GET routes are open and read only the cache; POST /api/reviews/fetch is
+"""The reviews' routes. The GET routes are open and read only the cache; POST /api/reviews/fetch is
 laptop only (app.py guards the /api/reviews/ prefix) and is the only route that reaches the web."""
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel

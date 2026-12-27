@@ -1,4 +1,4 @@
-"""Command line for the TALK stream.
+"""Command line for the conversations with the stores' agents.
 
   uv run python -m signoff.talk.run --sheet sheet4 --state http://localhost:8800/api/state   the agent's own questions
   uv run python -m signoff.talk.run --sheet sheet4 --store carex.com --text "..." [--product ID]   one purpose

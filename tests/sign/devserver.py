@@ -2,8 +2,8 @@
 
     uv run python -m tests.sign.devserver
 
-Serves /phone/, /handcheck/, the SIGN routes and a minimal /api/state, /api/events, /api/sheet/canonical built
-on the stand-in. The real engine replaces the stand-in once ENGINE is merged (run the main app on 8800)."""
+Serves /phone/, /handcheck/, the approver's routes and a minimal /api/state, /api/events, /api/sheet/canonical built
+on the stand-in. The real app is `signoff.app` (port 8800)."""
 import asyncio
 import json
 

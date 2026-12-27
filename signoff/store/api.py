@@ -1,4 +1,4 @@
-"""STORE routes: the passing-box SQL, refreshing the pool, the agent profile (served as a static file by app.py)."""
+"""The store routes: the passing-box SQL, refreshing the pool, the agent profile (served as a static file by app.py)."""
 import importlib
 import json
 import pathlib

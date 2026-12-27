@@ -1,4 +1,4 @@
-"""Real carts, one per store. Called only by the SIGN stream after a verified signature.
+"""Real carts, one per store. Called only after a verified signature.
 
 Only create_cart is called here. No checkout tool exists in signoff.store.ucp (ALLOWED_TOOLS), by design.
 """

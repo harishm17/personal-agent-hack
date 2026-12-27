@@ -1,4 +1,4 @@
-"""Nothing in SIGN assumes sheet 1: the plumber's fixture list (four stores, lines T1 to T4, an `==` limit, units gpf
+"""Nothing in signing assumes sheet 1: the plumber's fixture list (four stores, lines T1 to T4, an `==` limit, units gpf
 and gpm) goes through the same sentences, signing, carts and seal."""
 import pathlib
 import re

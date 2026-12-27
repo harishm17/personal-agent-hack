@@ -2,7 +2,7 @@ from signoff.sign import persona
 
 
 def start(env):
-    """The phone starts the identity check with a signed request (H3), not an open route."""
+    """The phone starts the identity check with a signed request, not an open route."""
     return env.client.post("/api/issuer/request", json=env.phone.request("persona_start"))
 
 
@@ -104,3 +104,13 @@ def test_the_identity_gate_is_on_unless_explicitly_switched_off(env, monkeypatch
     assert r.status_code == 403 and r.json()["detail"] == "identity not verified"
     monkeypatch.setattr(api.config, "env", lambda name, default=None: "0" if name == "PERSONA_REQUIRED" else None)
     assert api.identity_required() is False
+
+
+def test_replay_asks_for_no_identity_check_unless_told_to(monkeypatch):
+    from signoff.sign import api
+    monkeypatch.delenv("PERSONA_REQUIRED", raising=False)
+    monkeypatch.setattr(api.config, "mode", lambda: "replay")
+    monkeypatch.setattr(api.config, "env", lambda name, default=None: None)
+    assert api.identity_required() is False
+    monkeypatch.setattr(api.config, "env", lambda name, default=None: "1" if name == "PERSONA_REQUIRED" else None)
+    assert api.identity_required() is True

@@ -1,8 +1,8 @@
 """Builds fixtures/pool.json, fixtures/figures.json, fixtures/store_answers.json and fixtures/state.json.
 
 Placeholder products only (no real brand, no real store text). This file is also the reference for the
-check and pick rules in CONTRACT.md "Rules code decides"; the ENGINE stream reimplements them in
-signoff/engine and must reproduce fixtures/state.json from the three input fixtures.
+check and pick rules in docs/design.md; signoff/engine implements them again
+and must reproduce fixtures/state.json from the three input fixtures.
 
 Run: uv run python fixtures/make_state.py
 """

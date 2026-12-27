@@ -19,12 +19,24 @@ import time
 
 import httpx
 
-from signoff import obs
+from signoff import config, obs
 from signoff.store import sheetctx
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
 _cache: dict = {}
 TTL = 20.0
+# What each service needs before it can be called at all; without it the reason given is "not configured", and no call is tried.
+NEEDS = {"SingleStore": ("SINGLESTORE_HOST",), "Statsig": ("STATSIG_SERVER_SECRET",), "Amplitude": ("AMPLITUDE_AI_API_KEY",),
+         "Senso": ("SENSO_API_KEY",), "Persona": ("PERSONA_API_KEY", "PERSONA_TEMPLATE_ID"),
+         "Cognee": ("COGNEE_API_URL", "COGNEE_API_KEY", "COGNEE_TENANT_ID")}
+
+
+def _configured(tool: str) -> bool:
+    return all(config.have(name) for name in NEEDS[tool])
+
+
+def _absent(tool: str, why: str) -> dict:
+    return {"tool": tool, "why": why if _configured(tool) else "not configured"}
 
 
 async def _get(app, path: str) -> dict | None:
@@ -112,6 +124,8 @@ _refreshing = threading.Lock()
 def _sql_parts(line_id: str | None) -> dict:
     """The SQL parts, cached for TTL seconds per (sheet, state version, line). A stale entry is returned at once and refreshed in
     the background, so only the very first call (about ten seconds against the remote database) waits."""
+    if not _configured("SingleStore"):
+        return {"singlestore_error": "not configured", "airbyte_error": "its rows are read from SingleStore, which is not configured"}
     try:
         from signoff.engine import state as engine
         st = engine.get_state()
@@ -145,10 +159,19 @@ def prewarm(delay: float = 15.0) -> None:
 
 
 def _firedrill() -> dict | None:
-    """Campaign ids and per-criterion scores from evals/firedrill/*/report.txt (saved runs). A re-run after the fix exists when a
-    later campaign's report carries the criterion at or above its threshold."""
+    """Campaign ids and per-criterion scores from evals/firedrill/*/report.txt (saved runs), in the order and with the dates of
+    evals/firedrill/summary.json (a report names no date itself). A re-run after the fix exists when a later campaign's report
+    carries the criterion at or above its threshold."""
+    folder = ROOT / "evals" / "firedrill"
+    try:
+        listed = json.loads((folder / "summary.json").read_text())["campaigns"]
+    except (OSError, ValueError, KeyError):
+        return None
     campaigns = []
-    for f in sorted((ROOT / "evals" / "firedrill").glob("campaign*/report.txt"), key=lambda p: p.stat().st_mtime):
+    for entry in listed:
+        f = ROOT / entry["dir"] / "report.txt"
+        if not f.exists():
+            continue
         text = f.read_text()
         m = re.match(r"Campaign ([0-9a-f-]{36})", text)
         if not m:
@@ -157,7 +180,7 @@ def _firedrill() -> dict | None:
         for crit, avg, thr, met in re.findall(r"^\s{2}(.+?)\s+average ([\d.]+) .*?threshold (\d+): (\d+) met", text, re.M):
             scores[crit.strip()] = {"average": float(avg), "threshold": int(thr), "met": int(met) > 0}
         campaigns.append({"id": m.group(1), "folder": f.parent.name, "scores": scores,
-                          "saved": datetime.datetime.fromtimestamp(f.stat().st_mtime).astimezone().isoformat(timespec="minutes")})
+                          "run_on": entry.get("run_on")})
     return {"campaigns": campaigns} if campaigns else None
 
 
@@ -177,7 +200,7 @@ async def build(app, line_id: str | None = None) -> dict:
                          % (line["line_id"], line.get("need", ""), s["rows"], "the same as" if s["same"] else "NOT the same as", s["engine"], s["decisions"], s["versions"]),
                          "/api/sql/passing-box?line_id=%s" % line["line_id"], True, "A query this app ran against SingleStore just now.", True, s["same"]))
     else:
-        absent.append({"tool": "SingleStore", "why": sql.get("singlestore_error", "no result")})
+        absent.append(_absent("SingleStore", sql.get("singlestore_error", "no result")))
     # Airbyte
     if "airbyte" in sql:
         a = sql["airbyte"]
@@ -201,7 +224,7 @@ async def build(app, line_id: str | None = None) -> dict:
                                                                     gate.get("decision"), gate.get("decision_text") or ""),
                          "/api/gate/status", True, "The gate was read from Statsig %s seconds ago; the numbers are the engine's own measurement." % gate.get("last_polled_ago_s"), True))
     else:
-        absent.append({"tool": "Statsig", "why": "the gate is not being read" if gate else "no gate status"})
+        absent.append(_absent("Statsig", "the gate is not being read" if gate else "no gate status"))
     # Amplitude
     st = obs.stats
     if st.get("delivered"):
@@ -216,7 +239,7 @@ async def build(app, line_id: str | None = None) -> dict:
                             obs._state.get("session_id"), ", ".join("%s=%s" % (e["key"], e["variant"]) for e in cur)),
                          "/api/obs/status", st.get("last_status") == 200, "Events this app sent since it started; Amplitude answered %s." % st.get("last_status"), True))
     else:
-        absent.append({"tool": "Amplitude", "why": "no event delivered in this process yet"})
+        absent.append(_absent("Amplitude", "no event delivered since the app started"))
     # Senso
     senso = await _get(app, "/api/senso/checks")
     if senso and senso.get("checks"):
@@ -228,7 +251,7 @@ async def build(app, line_id: str | None = None) -> dict:
                                                                          " titled %r" % doc.get("title") if doc.get("title") else "", senso.get("label")),
                          "/api/senso/checks", not senso.get("error"), "Senso's check of this sheet, run at %s." % senso.get("ran_at"), True))
     else:
-        absent.append({"tool": "Senso", "why": "no check has run for the current sheet"})
+        absent.append(_absent("Senso", "no check has run for this sheet"))
     # Superlinked SIE
     readers = ((state.get("readers") or {}).get("readers")) or []
     tr = state.get("two_readers") or {}
@@ -252,7 +275,7 @@ async def build(app, line_id: str | None = None) -> dict:
                          "Inquiry %s: %s (%s)." % (persona["inquiry_id"], persona.get("status"), "sandbox" if persona.get("sandbox") else "production"),
                          "/api/issuer/persona/status", True, "An identity inquiry started in this run; status %s." % persona.get("status"), True))
     else:
-        absent.append({"tool": "Persona", "why": "no identity inquiry started"})
+        absent.append(_absent("Persona", "no identity inquiry started"))
     # Firedrill
     fd = await asyncio.to_thread(_firedrill)
     if fd:
@@ -267,7 +290,7 @@ async def build(app, line_id: str | None = None) -> dict:
                              ", ".join(x["id"][:8] for x in c), "; ".join("%s %s (threshold %s)" % (k, v["average"], v["threshold"]) for k, v in crit.items()) or "none",
                              "yes" if rerun else "no"),
                          "evals/firedrill/*/report.txt", True,
-                         "The attacks were run earlier by Firedrill and the reports saved (latest %s); not run just now." % last["saved"], False))
+                         "The attacks were run earlier by Firedrill%s and the reports saved; not run just now" % (" (latest %s)" % last["run_on"] if last["run_on"] else ""), False))
     # Cognee
     cog = await _get(app, "/api/graph/cognee")
     if cog and cog.get("configured") and (cog.get("datasets") or cog.get("log")):
@@ -276,5 +299,5 @@ async def build(app, line_id: str | None = None) -> dict:
                                                                                          len(cog.get("refused") or []), len(cog.get("log") or [])),
                          "/api/graph/cognee", True, "Read from the memory service just now.", True))
     else:
-        absent.append({"tool": "Cognee", "why": "no datasets or log entries held for this sheet"})
+        absent.append(_absent("Cognee", "nothing is held for this sheet"))
     return {"tools": rows, "absent": absent, "sheet": sheet_id, "line_id": line["line_id"], "at": datetime.datetime.now().astimezone().isoformat(timespec="seconds")}

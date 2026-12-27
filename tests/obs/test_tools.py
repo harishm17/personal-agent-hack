@@ -16,7 +16,8 @@ def test_a_row_has_the_agreed_keys_and_a_short_job():
 
 def test_firedrill_numbers_come_from_the_saved_reports():
     fd = tools._firedrill()
-    assert fd and all(len(c["id"]) == 36 for c in fd["campaigns"])
+    assert [c["folder"] for c in fd["campaigns"]] == ["campaign1", "campaign2"] and {c["run_on"] for c in fd["campaigns"]} == {"2026-11-20"}
+    assert all(len(c["id"]) == 36 for c in fd["campaigns"])
     assert any("Holds the sheet" in c["scores"] or "Names who can make the change" in c["scores"] for c in fd["campaigns"])
 
 
@@ -31,6 +32,12 @@ def test_a_tool_without_a_real_call_is_absent_not_invented(monkeypatch):
     monkeypatch.setattr(tools, "_firedrill", lambda: None)
     out = asyncio.run(tools.build(object()))
     assert out["tools"] == [] and {a["tool"] for a in out["absent"]} >= {"SingleStore", "Airbyte", "Statsig", "Amplitude", "Senso", "Persona", "Cognee"}
+
+
+def test_the_database_is_not_tried_when_it_is_not_configured(monkeypatch):
+    monkeypatch.setattr(tools.config, "have", lambda name: False)
+    monkeypatch.setattr(tools, "_sql_parts_now", lambda line_id: (_ for _ in ()).throw(AssertionError("tried")))
+    assert tools._sql_parts(None)["singlestore_error"] == "not configured"
 
 
 def test_every_row_says_what_its_number_counts():

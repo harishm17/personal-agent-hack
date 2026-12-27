@@ -70,7 +70,7 @@ def test_the_verdict_is_decided_from_what_the_strict_mode_costs_in_what_is_bough
     assert gate.verdict_from(ev) == "switch back"
     off, on = gate.decision(ev, False), gate.decision(ev, True)
     assert off["decision"] == "switched back" and on["decision"] == "switch back advised (the gate is on)"
-    assert "caught 5 real disagreements" in off["text"] and "L4" in off["text"] and "$25.28 more" in off["text"]
+    assert " 5 figures " in off["text"] and "L4" in off["text"] and "$25.28 more" in off["text"]
     assert "Amplitude" not in off["text"] and off["decided_by"].startswith("code")
     free = dict(MEASURED, picks_changed=[], total_cents_both_must_agree=11469)
     eng2 = FakeEngine(measured=free)

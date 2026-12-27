@@ -1,4 +1,4 @@
-"""ENGINE routes. No route here changes a limit, a strike or the seal: those go through signoff.sign."""
+"""The engine's routes. No route here changes a limit, a strike or the seal: those go through signoff.sign."""
 import asyncio
 import json
 import threading

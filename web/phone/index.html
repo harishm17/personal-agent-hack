@@ -5,11 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light">
 <title>Sign-Off</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <style>
   /* The decision screen's tokens (web/screen/flow.css): one family, 14 px body, weights 400 and 500, 8 px grid,
      hairline borders, radius 8, three greys, one accent (the ink), white surface on a pale ground. */
-  :root { --bg:#f7f8fa; --surface:#fff; --line:#e5e7eb; --t1:#111827; --t2:#4b5563; --t3:#9ca3af; --accent:#111827;
-          --ok:#16a34a; --bad:#b42318; --f:Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  :root { --bg:#f7f8fa; --surface:#fff; --line:#e5e7eb; --t1:#111827; --t2:#4b5563; --t3:#646b78; --dot:#9ca3af; --accent:#111827;
+          --ok:#15803d; --bad:#b42318; --f:Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html, body { margin:0; min-height:100%; background:var(--bg); color:var(--t1); font:400 14px/20px var(--f);
                font-variant-numeric:tabular-nums; -webkit-font-smoothing:antialiased; }
@@ -34,7 +35,7 @@
   .lim { display:block; width:100%; text-align:left; border:0; background:none; padding:0; font:400 14px/20px var(--f); color:var(--t2); min-height:24px; }
   .lim b { color:var(--t1); font-weight:500; }
   .lim .src { color:var(--t3); }
-  .pref { padding:4px 0 4px 10px; margin-top:4px; border-left:2px dotted var(--t3); color:var(--t2); font-size:14px; }
+  .pref { padding:4px 0 4px 10px; margin-top:4px; border-left:2px dotted var(--dot); color:var(--t2); font-size:14px; }
   .pref .src { color:var(--t3); }
   .lim.changed .src { color:var(--t1); font-weight:500; text-decoration:underline; text-underline-offset:3px; }
   .quote { margin:4px 0 0; padding-left:8px; border-left:1px solid var(--line); color:var(--t2); overflow-wrap:anywhere; }
@@ -52,6 +53,7 @@
   button.act.big { width:100%; }
   button.act.danger { color:var(--bad); border-color:var(--bad); }
   button.act:disabled { opacity:.4; }
+  .dock .why { text-align:center; color:var(--t1); }
   button.link { border:0; background:none; padding:0; color:var(--t1); font:500 14px/20px var(--f); text-decoration:underline; text-underline-offset:3px; }
   button:focus-visible, input:focus-visible, summary:focus-visible, a:focus-visible { outline:2px solid var(--t1); outline-offset:2px; border-radius:4px; }
   .asks { display:flex; flex-direction:column; gap:8px; } .asks:empty { display:none; }
@@ -111,6 +113,9 @@ const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(
 /* Wording the sheet may choose for its own setting (sheet.vocab): the word for a limit, for the order document, the total
    and the nav's second tab. Names, roles and units are always read from the sheet itself. */
 const V = (k, d) => (state && state.sheet && state.sheet.vocab && state.sheet.vocab[k]) || d;
+const isReplay = () => !!state && state.mode === "replay";
+/* replay has no keys to check an identity with and does not ask for a check: the page says so */
+const identityOff = () => (isReplay() && issuer && !issuer.identity_required && !(issuer.persona && issuer.persona.inquiry_id) ? "The identity check is off in replay. A live run needs it before signing." : "");
 const O = () => V("order", "order"), LIM = () => V("limit", "limit");
 const shopperName = () => (state && state.sheet && state.sheet.shopper && state.sheet.shopper.name) || "the shopper";
 let keyRec = null;      // { privateKey, jwk, key_id|null, seq }
@@ -166,7 +171,7 @@ function codeBlock(full) { return `<div class="code">${esc(shortCode(full))}</di
 /* ---------- boot ---------- */
 async function boot() {
   if (!window.crypto || !crypto.subtle || !window.indexedDB) {
-    show('<div class="card"><div class="need">This page needs a secure address</div><div class="sub">Signing keys only work on https or localhost. Open the address of the tunnel.</div></div>', true);
+    show('<div class="card"><div class="need">This page needs a secure address</div><div class="sub">A browser makes signing keys only on https or localhost. Open this page on the computer that runs Sign-Off, or through an https address.</div></div>', true);
     return;
   }
   try { await ensureKey(); } catch (e) { show('<div class="card"><div class="need">No key storage</div><div class="sub">This browser would not keep a key (private window?). Open the page in a normal tab.</div></div>', true); return; }
@@ -178,7 +183,7 @@ async function boot() {
   }
   await loadState();
   lastSheetId = state.sheet.id;
-  if (keyRec.was && !mine()) notice = "A new run started: scan the code on the laptop again.";
+  if (keyRec.was && !mine()) notice = "A new run started: open the new link from the laptop.";
   startEvents();
   render();
 }
@@ -217,7 +222,7 @@ function startEvents() {
   setInterval(() => { if (!document.hidden) refetch(); }, 3000);
 }
 
-/* ---------- the shopper's ask (G23): a card for each pending ask, on every tab; accepting is her own signed limit change ---------- */
+/* ---------- the shopper's ask: a card for each pending ask, on every tab; accepting is her own signed limit change ---------- */
 function asksHtml() {
   if (!issuer || !issuer.enrolled || !mine() || signed) return "";
   return (issuer.asks || []).filter((a) => a.status === "pending").map((a) => `<div class="card ask">
@@ -249,7 +254,7 @@ function labelNav() { const a = document.querySelector('nav button[data-tab="adj
 /* A reset or a switch of the sheet on the laptop wipes the enrolment: say so plainly, never a silent broken state. */
 function runChanged() {
   let changed = false;
-  if (keyRec && keyRec.key_id && !issuer.enrolled) { notice = "A new run started: scan the code on the laptop again."; keyRec.key_id = null; keyRec.seq = 0; kvSet("key", keyRec); changed = true; }
+  if (keyRec && keyRec.key_id && !issuer.enrolled) { notice = "A new run started: open the new link from the laptop."; keyRec.key_id = null; keyRec.seq = 0; kvSet("key", keyRec); changed = true; }
   else if (keyRec && keyRec.key_id && issuer.enrolled && keyRec.key_id !== issuer.key_id) { notice = "A new run started with another phone: " + issuer.name + "'s phone signs now."; keyRec.key_id = null; kvSet("key", keyRec); changed = true; }
   if (state && state.sheet && lastSheetId && state.sheet.id !== lastSheetId) { lastSheetId = state.sheet.id; if (!notice) notice = "The sheet changed: a new run started."; lastKey = null; changed = true; }
   return changed;
@@ -356,7 +361,7 @@ const openWhy = new Set();
 let sensoRunning = false, sensoFor = null;
 function sensoLine() {
   const s = (issuer && issuer.senso) || {};
-  if (s.configured === false) return { text: "Senso is not connected", rows: [] };
+  if (s.configured === false) return { text: "Senso, which checks the sheet against the " + O() + ", is not connected", rows: [] };
   const fresh = s.for_hash && s.for_hash === serverHashNow();
   if (!sensoRunning && !fresh && s.error && !s.running) return { text: "not checked: Senso not reachable", rows: [] };
   if (sensoRunning || !fresh) return { text: "Checking the sheet against the " + O() + "…", rows: [] };
@@ -403,35 +408,40 @@ function renderSheet() {
     show(`<div class="card"><div class="cap">Signed</div><div class="big-v">${esc(who)}</div>
       <div class="sub">${esc(when((seal.signature && seal.signature.at) || ""))}</div>
       ${codeBlock(seal.sheet_hash)}</div>
-      <div class="card"><div class="cap">Carts</div><ul class="plain">${(seal.carts || []).map((c) => `<li class="stack"><div class="row"><span>${esc(c.store)}</span><span class="num">${money(c.total_cents)}</span></div>${c.total_differs || c.line_differences ? `<div class="sub" style="color:var(--bad)">${esc(c.note)}</div>` : (c.cart_url ? `<div class="sub">${c.lines_checked ? "the store's cart lines match the signed picks" : "the store's cart lines were not compared"}</div>` : "")}${c.cart_url ? `<div><a href="${esc(c.cart_url)}" target="_blank" rel="noopener">Open the cart</a> ${c.mode === "replay" ? '<span class="sub">· a saved copy, not the store\'s live cart</span>' : ""}</div>` : `<span class="sub">${c.mode === "pending" ? "still being created at the store" : "not created: " + esc(c.note || "")}</span>`}</li>`).join("")}</ul></div>
+      <div class="card"><div class="cap">Carts</div>${isReplay() ? '<div class="sub">This is a replay, so no store was called and no cart exists. A live run would ask for these:</div>' : ""}<ul class="plain">${(seal.carts || []).map((c) => `<li class="stack"><div class="row"><span>${esc(c.store)}</span><span class="num">${money(c.total_cents)}</span></div>${c.total_differs || c.line_differences ? `<div class="sub" style="color:var(--bad)">${esc(c.note)}</div>` : (c.cart_url && !isReplay() ? `<div class="sub">${c.lines_checked ? "the store's cart lines match the signed picks" : "the store's cart lines were not compared"}</div>` : "")}${isReplay() ? "" : c.cart_url ? `<div><a href="${esc(c.cart_url)}" target="_blank" rel="noopener">Open the cart</a></div>` : `<span class="sub">${c.mode === "pending" ? "still being created at the store" : "not created: " + esc(c.note || "")}</span>`}</li>`).join("")}</ul></div>
       <div class="card"><div class="cap">Checks</div>
-      <div class="sub">${(() => { const q = (seal.signature && seal.signature.persona) || {}; return q.inquiry_id ? esc(q.label || "") : "identity not checked"; })()}</div>
+      <div class="sub">${(() => { const q = (seal.signature && seal.signature.persona) || {}; return q.inquiry_id ? esc(q.label || "") : identityOff() || "identity not checked"; })()}</div>
       ${seal.signature && seal.signature.relay ? `<div class="sub">Live human: ${esc(seal.signature.relay.result)} (sandbox: a sandbox claim passes with nobody present)</div>` : ""}
       <div class="sub">${esc(sensoSealText(seal.signature, O()))}</div></div>
-      <div class="sub">To start over, reset from the laptop.</div>`);
+      <div class="sub">${isReplay() ? "To start over, press “Start over” on the laptop." : "To start over, reset from the laptop."}</div>`);
     return;
   }
   if (!canon) { show('<div class="card"><div class="need">The sheet could not be loaded</div><div class="sub">Trying again.</div></div>', true); return; }
   const per = persona || (issuer && issuer.persona) || { label: "identity not checked" };
   const sl = sensoLine(), c = canon.obj;
   const buyable = c.lines.filter((L) => L.status === "ready" || L.status === "next_candidate").length;
+  // why the button is off, in words beside it; the server refuses these too
+  const open = (state && state.unconfirmed_facts) || [];
+  const why = !canon.match ? "The code above does not match the one the server sent." : !buyable ? "Nothing on this sheet passes yet, so there is nothing to sign."
+    : open.length ? `You can sign once ${shopperName()} confirms ${open.length === 1 ? "this measurement" : "these measurements"}: ${open.map((f) => f.label).join(", ")}.` : "";
   show(c.lines.map((L) => itemCard(L, c)).join("") +
-    `<div class="card"><div class="stack"><div class="cap">${esc(V("total", "Total in carts"))}</div><div class="total">${money(c.total_cents)}</div><div class="sub">${esc(ruleText(c))}</div></div>
+    `<div class="card"><div class="stack"><div class="cap">${esc(V("total", isReplay() ? "Total" : "Total in carts"))}</div><div class="total">${money(c.total_cents)}</div><div class="sub">${esc(ruleText(c))}</div></div>
     <div class="rule"></div>
     <div class="stack"><div class="cap">Checks</div>
-    <div class="sub">${esc(per.label || "identity not checked")}${issuer.identity_required && !per.verified ? " · needed to sign" : ""} · <button class="link" id="pstart">${per.inquiry_id ? "refresh" : "check identity"}</button>${per.link ? ` · <a href="${esc(per.link)}" target="_blank" rel="noopener">open</a>` : ""}</div>
-    <div class="sub">${issuer.relay ? "Live human: " + esc(issuer.relay.result) + " (sandbox: a sandbox claim passes with nobody present)" : 'Live human check (sandbox) · <a href="/relay/" target="_blank" rel="noopener">open</a>'}</div>
+    <div class="sub">${identityOff() ? esc(identityOff()) : `${esc(per.label || "identity not checked")}${issuer.identity_required && !per.verified ? " · needed to sign" : ""} · <button class="link" id="pstart">${per.inquiry_id ? "refresh" : "check identity"}</button>${per.link ? ` · <a href="${esc(per.link)}" target="_blank" rel="noopener">open</a>` : ""}`}</div>
+    ${identityOff() && !issuer.relay ? "" : `<div class="sub">${issuer.relay ? "Live human: " + esc(issuer.relay.result) + " (sandbox: a sandbox claim passes with nobody present)" : 'Live human check (sandbox) · <a href="/relay/" target="_blank" rel="noopener">open</a>'}</div>`}
     <div class="sub">${esc(sl.text)}</div>
     ${sl.rows.length ? `<details><summary>Sentences</summary><ul class="plain">${sl.rows.map((r) => `<li class="stack"><span><span class="tag ${r.verdict === "verified" ? "ok" : r.verdict === "conflict" ? "bad" : ""}">${esc(r.verdict)}</span>${r.blocks ? "" : ' <span class="tag">advisory</span>'}</span><span>${esc(r.sentence)}</span>${r.source && r.source.version_id ? `<span class="sub">against ${esc(r.source.title || "the " + O())}, version ${esc(r.source.version_num || String(r.source.version_id).slice(0, 8))}${r.source.version_num == null && r.source.latest_version_id ? " (an older version)" : ""}</span>` : ""}${r.moved_from_order ? `<span class="sub">changed from the ${esc(O())}</span>` : ""}</li>`).join("")}</ul></details>` : ""}</div>
     <div class="rule"></div>
     <div class="stack"><div class="cap">What you sign</div><details><summary>Full code and key</summary><div class="hash">${esc(canon.hash)}</div><div class="sub">Signing key ${esc(issuer.key_id.slice(0, 6))}</div></details>
     <div class="sub" style="color:${canon.match ? "var(--ok)" : "var(--bad)"}">${canon.match ? "✓ Same code as the laptop. This phone worked it out from the sheet above." : "This phone computed a different hash from the one the server sent. It will not sign."}</div></div></div>
     <div class="dock"><div class="code">${esc(shortCode(canon.hash))}</div>
-    <button class="act primary big ${armed(Date.now(), armedUntil, armedHash, hashNow()) ? "armed" : ""}" id="sign" ${canon.match && buyable ? "" : "disabled"}>${armed(Date.now(), armedUntil, armedHash, hashNow()) ? "Tap again to sign" : "Sign"}</button>
+    <button class="act primary big ${armed(Date.now(), armedUntil, armedHash, hashNow()) ? "armed" : ""}" id="sign" ${why ? 'disabled aria-describedby="signwhy"' : ""}>${armed(Date.now(), armedUntil, armedHash, hashNow()) ? "Tap again to sign" : "Sign"}</button>
+    ${why ? `<div class="sub why" id="signwhy">${esc(why)}</div>` : ""}
     ${signNote ? `<div class="sub" style="color:var(--bad)">Not signed: ${esc(signNote)}</div>` : ""}</div>`);
   main.querySelectorAll("details[data-why]").forEach((d) => { d.open = openWhy.has(d.dataset.why); d.addEventListener("toggle", () => (d.open ? openWhy.add(d.dataset.why) : openWhy.delete(d.dataset.why))); });
   ensureSenso();
-  $("#pstart").onclick = async () => {
+  if ($("#pstart")) $("#pstart").onclick = async () => {
     try {
       persona = per.inquiry_id ? await getJSON("/api/issuer/persona/status") : await signedRequest("persona_start", {});   // a new inquiry is a signed request
       await refreshIssuer(); renderSheet(); if (!persona.link && !persona.inquiry_id) toast(persona.reason || persona.label);

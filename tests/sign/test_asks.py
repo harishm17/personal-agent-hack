@@ -1,4 +1,4 @@
-"""G23: the shopper asks, the approver decides. An ask is a record; only her signed request changes a limit."""
+"""The shopper asks, the approver decides. An ask is a record; only her signed request changes a limit."""
 import copy
 
 from fastapi import FastAPI

@@ -1,6 +1,6 @@
 """Every option on sale is its own candidate (rule 2).
 
-The STORE stream's pool has one row per product with `options`: `[{variant_id, title, price_cents, available}]`.
+The pool has one row per product with `options`: `[{variant_id, title, price_cents, available}]`.
 `expand` turns a row into one row per in-stock option: its own variant id and price, and the option's name as
 the last line of its text ("Selected option: 18 Inch."), which is how the page looks with that option chosen.
 A product with one option, or none listed, stays one row with its text as the store gave it.

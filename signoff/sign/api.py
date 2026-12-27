@@ -1,4 +1,4 @@
-"""SIGN routes: enrol the issuer's phone key, accept signed requests, Persona, Senso, reset.
+"""The approver's routes: enrol the issuer's phone key, accept signed requests, Persona, Senso, reset.
 
 The only way a limit changes, a line is struck or carts are created is `POST /api/issuer/request` with a
 verified signature. Engine and store are reached through `get_engine()` and `get_cart()` so tests can stand in
@@ -8,6 +8,7 @@ from __future__ import annotations
 import importlib
 import inspect
 import json
+import re
 import secrets
 import threading
 import time
@@ -49,7 +50,7 @@ def get_engine():
 
 
 def get_cart():
-    return importlib.import_module("signoff.sign.carts")  # create_cart through STORE's ucp, with the store's lines kept
+    return importlib.import_module("signoff.sign.carts")  # create_cart through signoff.store.ucp, with the store's lines kept
 
 
 def _now() -> str:
@@ -145,13 +146,26 @@ def _laptop_only(request: Request) -> bool:
     return host in ("127.0.0.1", "::1", "localhost", "testclient")
 
 
+_THIS_COMPUTER = re.compile(r"(localhost|127\.0\.0\.1|\[::1\])(:\d{1,5})?")
+
+
+def _laptop_address(request: Request) -> str:
+    """The address the laptop itself is using, for a link that carries the enrolment code. The Host header is the caller's
+    word, so it is used only when it names this computer; otherwise localhost with the port the server listens on."""
+    host = (request.headers.get("host") or "").lower()
+    if not _THIS_COMPUTER.fullmatch(host):
+        port = (request.scope.get("server") or (None, None))[1]
+        host = "localhost:%d" % port if port else "localhost"
+    return "%s://%s" % (request.url.scheme if request.url.scheme in ("http", "https") else "http", host)
+
+
 @router.get("/api/issuer/enroll-code")
 def enroll_code(request: Request):
     """The one-time code that enrolling the approver's phone needs, and the link that carries it. Laptop only:
     through the tunnel this answers 403 `local_only`. A new code after every reset."""
     if not _laptop_only(request):
         return JSONResponse({"error": "local_only", "detail": "The enrolment code is shown on the laptop."}, status_code=403)
-    url = config.public_url() or "http://localhost:8800"
+    url = config.public_url() or _laptop_address(request)
     return {"code": keystore.code, "enrolled": bool(keystore.key), "url": "%s/phone/?code=%s" % (url, keystore.code)}
 
 
@@ -385,9 +399,11 @@ async def issuer_request(request: Request):
 
 
 def identity_required() -> bool:
-    """On by default: the signature is refused until the signer's identity check is approved (sandbox). Switch it off
-    explicitly with PERSONA_REQUIRED=0 in the keys file."""
-    return (config.env("PERSONA_REQUIRED") or "1").strip() != "0"
+    """On by default in live mode: the signature is refused until the signer's identity check is approved (sandbox).
+    Off by default in replay, which has no keys to run the check with and makes no cart; the screen and the phone say
+    so. PERSONA_REQUIRED=1 or 0 decides it in either mode."""
+    default = "0" if config.mode() == "replay" else "1"
+    return (config.env("PERSONA_REQUIRED") or default).strip() != "0"
 
 
 def _handle_request(body: dict):
@@ -629,7 +645,7 @@ async def admin_persona_simulate(request: Request):
     return await run_in_threadpool(persona.simulate, str(body.get("action", "")))
 
 
-# ---- the shopper's ask (G23) ---------------------------------------------------------------------------
+# ---- the shopper's ask ---------------------------------------------------------------------------
 
 def _asks_now() -> dict:
     try:

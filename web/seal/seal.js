@@ -11,6 +11,7 @@ const money = (cents) => "$" + (cents / 100).toFixed(2);
 const P = new URLSearchParams(location.search);
 const ui = { tried: {}, trying: false, key: "", proof: null, groups: [], nodes: new Map(), edits: new Map(), real: null, now: null, editing: null, cartOnly: P.get("view") === "cart", played: P.has("still") };  // ?still: no arrival motion
 const LANE = { phone: 2, agent: 3, stores: 4 };
+const PARTY = { phone: "phone", agent: "agent", stores: "stores" };
 const LAID_OUT = new Set(["quotes", "product_key", "title", "variant_title", "price_cents", "quantity", "delivery", "store", "checks", "currency"]);
 const NO_VARIANT = "Default Title";  // the stores' own placeholder for a product sold in one form: not a name to show
 const OPS = { ">=": "≥", "<=": "≤", "==": "=", ">": ">", "<": "<" };
@@ -77,8 +78,8 @@ function renderRows() {
   q("#rows").className = "cols" + (ui.cartOnly ? " cartonly" : "");
   q("#rows").innerHTML = `<div class="cap">What the signature covers</div>` + ui.groups.map((g) => `<div class="grp"><h2>${esc(g.title)}</h2>${g.rows.map((r) => {
     const ids = [...(r.parts || []), ...(r.parts2 || [])].map((p) => p.id);
-    const body = r.text ? `<span class="muted">${esc(r.text)}</span>` : `${r.lead ? esc(r.lead) + " " : ""}${(r.parts || []).map(partHtml).join(" · ")}${r.unit ? " " + esc(r.unit) : ""}${r.parts2 ? ` ${esc(r.lead2)} ${r.parts2.map(partHtml).join("")}` : ""}`;
-    return `<div class="rw ${r.cart ? "cart" : ""} ${ids.some((id) => ui.edits.has(id)) ? "changed" : ""}"><i class="od ${r.owner}"></i><span class="lb">${esc(r.label)}</span><span class="vs">${body}${r.tail ? `<span class="tail">${esc(r.tail)}</span>` : ""}</span></div>`;
+    const body = r.text ? `<span class="muted">${esc(r.text)}</span>` : `${r.lead ? esc(r.lead) + " " : ""}${(r.parts || []).map(partHtml).join("<br>")}${r.unit ? " " + esc(r.unit) : ""}${r.parts2 ? ` ${esc(r.lead2)} ${r.parts2.map(partHtml).join("")}` : ""}`;
+    return `<div class="rw ${r.cart ? "cart" : ""} ${ids.some((id) => ui.edits.has(id)) ? "changed" : ""}"><i class="od ${r.owner}"></i><span class="lb">${esc(r.label)}</span><span class="vs">${body}${r.tail ? ` <span class="tail">${esc(r.tail)}</span>` : ""}</span></div>`;
   }).join("")}</div>`).join("");
   const input = q("#rows input");
   if (input) { input.focus(); input.select(); }
@@ -137,7 +138,7 @@ function commit(id, text) {
   const raw = rawFor(node, kind, text);
   if (raw === null) ui.edits.delete(id);  // not a value of this kind, or the value that was there: the original bytes
   else ui.edits.set(id, { raw, value: text });
-  recompute();
+  recompute().then(() => { if (innerWidth <= 900) q("#print").scrollIntoView({ block: "nearest" }); });      // on a phone the check is above the rows
 }
 
 // ---------- attempts without her: real requests to the real route, the server's own answers ----------
@@ -213,7 +214,7 @@ function renderTries() {
     <div class="cap send">Send one yourself · these are real requests to this server. Send them from anywhere.</div>` +
     tries().map((t) => {
       const r = ui.tried[t.id];
-      const open = !r ? "" : `<div class="proof ${r.through ? "through" : ""}"><pre>POST ${PATH}\n${esc(shorten(r.body))}</pre><pre>HTTP ${r.status}${r.through ? "  NOT refused: tell the integrator" : ""}\n${esc(r.raw)}</pre></div>`;
+      const open = !r ? "" : `<div class="proof ${r.through ? "through" : ""}"><pre>POST ${PATH}\n${esc(shorten(r.body))}</pre><pre>HTTP ${r.status}${r.through ? "  not refused" : ""}\n${esc(r.raw)}</pre></div>`;
       return `<div class="try"><span>${esc(t.label)}</span><span class="sent">${esc(t.sent)}</span>
         ${t.off ? "" : `<button class="link" data-try="${t.id}" ${ui.trying ? "disabled" : ""}>Send</button><button class="link" data-curl="${t.id}">${ui.copied === t.id ? "copied" : "copy as curl"}</button>`}</div>${open}`;
     }).join("");
@@ -221,19 +222,19 @@ function renderTries() {
 
 // ---------- who holds what ----------
 function renderLanes() {
-  const p = ui.proof, who = p.approver.name || "the approver", carts = p.carts.length;
+  const p = ui.proof, who = p.approver.name || "the approver", replay = p.mode === "replay", carts = replay ? 0 : p.carts.length;
   const holds = (cls, icon, text) => `<span class="holds ${cls}">${icon}${esc(text)}</span>`;
   const events = p.events.map((e, i) => {
-    const a = LANE[e.from], b = LANE[e.to], t = `<time>${clock(e.at)}</time>`;
+    const a = LANE[e.from], b = LANE[e.to], t = `<time>${clock(e.at)}</time><span class="fromto">${a === b ? PARTY[e.from] : `${PARTY[e.from]} → ${PARTY[e.to]}`}</span>`;      // the words stand in for the lanes on a phone
     if (a === b) return `<div class="lg ev ${ui.played ? "" : "play"}" style="--i:${i};--a:${a}">${t}<span class="at ${e.bad ? "bad" : ""}"><i class="dot"></i>${esc(e.text)}</span></div>`;
     return `<div class="lg ev ${ui.played ? "" : "play"}" style="--i:${i};--a:${Math.min(a, b)};--n:${Math.abs(a - b) + 1}">${t}<span class="go ${b > a ? "r" : "l"} ${e.bad ? "bad" : ""}"><i></i><span>${esc(e.text)}</span></span></div>`;
   });
-  if (!p.signed) events.push(`<div class="lg ev gate ${ui.played ? "" : "play"}" style="--i:${p.events.length};--a:4"><time></time><span class="at"><i class="dot"></i>cart gate closed: no signature</span></div>`);
+  if (!p.signed) events.push(`<div class="lg ev gate ${ui.played ? "" : "play"}" style="--i:${p.events.length};--a:4"><time></time><span class="fromto">stores</span><span class="at"><i class="dot"></i>cart gate closed: no signature</span></div>`);
   q("#lanes").innerHTML = `<div class="cap">Who holds what</div>
     <div class="lg head"><span></span>
       <div class="lane"><b>${esc(who)}'s phone</b>${p.public_key ? holds("priv", ICON.key, "private key") : holds("none", ICON.key, "no key yet")}<span class="cap">made on the phone, never leaves it</span></div>
       <div class="lane"><b>Sign-Off, the agent</b>${p.public_key ? holds("", ICON.key, "public key " + short(p.public_key.key_id)) : holds("none", ICON.key, "no public key")}<span class="cap">can check a signature, cannot make one</span></div>
-      <div class="lane"><b>The stores</b>${carts ? holds("", "", carts + (carts === 1 ? " cart" : " carts")) : holds("none", "", "no cart")}<span class="cap">${carts ? "made after the check, from the signed picks" : "none until a signature verifies"}</span></div>
+      <div class="lane"><b>The stores</b>${carts ? holds("", "", carts + (carts === 1 ? " cart" : " carts")) : holds("none", "", "no cart")}<span class="cap">${carts ? "made after the check, from the signed picks" : replay ? "replay calls no store" : "none until a signature verifies"}</span></div>
     </div><div class="evs">${events.join("") || `<div class="lg ev" style="--a:2"><time></time><span class="at empty">Nothing has happened in this run yet</span></div>`}</div>`;
   ui.played = true;
 }

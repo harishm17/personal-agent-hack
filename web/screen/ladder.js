@@ -173,9 +173,14 @@ setInterval(() => { if (!live && !document.hidden) load(); }, 2000);
 let resizeTimer = null;
 addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { if (state) { last.quiet = true; render(); } }, 150); });
 addEventListener("wheel", (e) => { if (e.target.closest && e.target.closest("#rows")) ui.scrolled = true; }, { passive: true });
-addEventListener("hashchange", () => { ui.drawer = null; ui.show = null; ui.open.clear(); render(); loadAux(); });
+addEventListener("hashchange", () => {
+  ui.drawer = null; ui.show = null; ui.open.clear(); render(); loadAux();
+  if (stacked()) q("#list").scrollIntoView();             // the item just chosen is under the order, out of sight on a phone
+});
 
 // ---------- the model of one item ----------
+/** One column that the page scrolls (ladder.css): the parts are then as tall as what they hold. */
+const stacked = () => innerWidth <= 900;
 const theLine = () => state.lines.find((l) => l.line_id === location.hash.slice(1)) || state.lines[0];
 const sheetLineOf = (line) => state.sheet.lines.find((l) => l.id === line.line_id);
 const needsDelivery = () => /delivery/.test(state.sheet.pick_rule.id || "");
@@ -290,7 +295,7 @@ function render() {
     if (justSigned) signedMotion();
   }
   if (opening) ui.scrolled = false;
-  if (opening || pickId !== last.pick || !ui.scrolled) q("#rows > .rowx.picked")?.scrollIntoView({ block: "nearest" });    // the recommended row is never cut by the fold
+  if (!stacked() && (opening || pickId !== last.pick || !ui.scrolled)) q("#rows > .rowx.picked")?.scrollIntoView({ block: "nearest" });    // the recommended row is never cut by the fold
   rollChanges(!opening && !last.quiet);
   Object.assign(last, { line: id, pick: pickId, signed: !!state.seal.signed, quiet: false });
 }
@@ -307,7 +312,7 @@ function renderTop() {
   q("#top").innerHTML = `<span class="brand">Sign-Off</span>
     ${sheetMenu()}
     <nav class="tabs" aria-label="Views">${TABS.filter(([href]) => href === "/" || href === "/trail/" || aux.pages[href]).map(([href, label]) => `<a href="${href}"${href === "/" ? ' aria-current="page"' : ""}>${label}</a>`).join("")}</nav>
-    <span class="meta">${esc(who(sheet.shopper, "shops"))} · ${esc(who(sheet.issuer, "signs"))}${sheet.invented ? ' <span class="inv">invented</span>' : ""}</span>
+    <span class="meta"><span class="cast">${esc(who(sheet.shopper, "shops"))} · ${esc(who(sheet.issuer, "signs"))}</span>${sheet.invented ? ' <span class="inv">invented</span>' : ""}</span>
     <span class="grow"></span>
     ${mode.length ? `<span class="pill">${esc(cap(mode.join(" · ")))}</span>` : ""}
     ${toolRows().length ? `<button class="toolsbtn" data-open="tools" aria-expanded="${ui.drawer === "tools"}" title="Tools at work">Tools</button>` : ""}
@@ -330,9 +335,16 @@ function sheetMenu() {
       <span class="acts"><button class="btn" data-menu>Stay</button><button class="btn go" data-sheet="${esc(ui.confirm.id)}" data-sure="1">Switch</button></span></span>`
     : ui.menu ? `<span class="menu" role="menu">${list.map((x) => `<button role="menuitem" data-sheet="${esc(x.id)}" aria-current="${x.id === sheet.id}"><span>${esc(x.title)}</span>${x.sub ? `<small>${esc(x.sub)}</small>` : ""}</button>`).join("")}</span>` : ""}</span>`;
 }
+async function startOver() {                             // a new run of the same sheet: the signature and the phone's key are cleared
+  const res = await fetch("/api/admin/reset", { method: "POST" }).catch(() => null);
+  if (!res || !res.ok) return;
+  Object.assign(ui, { drawer: null, show: null, was: null });
+  raw = "";
+  await load();
+}
 async function useSheet(id, confirmed) {
   if (id === state.sheet.id) { ui.menu = false; ui.confirm = null; last.quiet = true; return render(); }
-  const atStake = state.seal.signed ? "the signature and its carts" : state.issuer_key && state.issuer_key.enrolled ? "the phone's enrolment" : "";
+  const atStake = state.seal.signed ? (isReplay() ? "the signature" : "the signature and its carts") : state.issuer_key && state.issuer_key.enrolled ? "the phone's enrolment" : "";
   if (atStake && !confirmed) { ui.confirm = { id, atStake }; last.quiet = true; return render(); }     // ask once, in the menu
   ui.menu = false; ui.confirm = null;
   try {
@@ -360,12 +372,12 @@ function toolRows() {
     route: x.source || x.route || "", detail: x.detail || x.note || "", basis: x.basis || "", ok: x.ok !== false })).filter((x) => x.name);
 }
 function toolsSheet() {
-  const rows = toolRows();
+  const rows = toolRows(), absent = (aux.tools && aux.tools.absent) || [];
   return `<h2>Tools at work</h2>
     ${rows.map((r, i) => `<button class="tool" data-toggle="tool:${i}" aria-expanded="${ui.open.has("tool:" + i)}">
       <span class="tn"><i class="tm ${r.ok ? "ok" : ""}"></i>${esc(r.name)}</span><span class="tv">${r.number !== "" ? `<b>${esc(r.number)}</b> ` : ""}${esc(r.words)}</span></button>
       ${ui.open.has("tool:" + i) ? `<p class="small tooldetail">${r.job ? `<b>${esc(r.job)}.</b> ` : ""}${esc(r.detail)}${r.basis ? ` <span class="faint">${esc(cap(r.basis))}.</span>` : ""}${r.route ? `<br><code>${esc(r.route)}</code>` : ""}</p>` : ""}`).join("")}
-`;
+    ${absent.length ? `<h3>Not used in this run</h3><ul class="absent">${absent.map((x) => `<li><span>${esc(x.tool)}</span><span class="muted">${esc(x.why)}</span></li>`).join("")}</ul>` : ""}`;
 }
 
 // ---------- how the agent got here: the run replayed (the graph page, embedded), then back to the list ----------
@@ -389,6 +401,10 @@ function closeReplay() {
 }
 addEventListener("message", (e) => { if (e.origin === location.origin && e.data && e.data.type === "signoff:replay-done") closeReplay(); });
 
+// ---------- replay: the run works out what each store would be asked for and calls no store, so no cart exists ----------
+const isReplay = () => state.mode === "replay";
+const cartsMade = () => (state.seal.carts || []).filter((c) => c.cart_url && c.mode !== "replay");
+
 // ---------- the stepper: the run across the top. Every number is from the state ----------
 function stepList(line, pick) {
   const { sheet, seal, counts } = state, o = state.order;
@@ -403,7 +419,7 @@ function stepList(line, pick) {
     { id: "checked", label: "Checked", small: `${line.candidates.filter((c) => c.status !== "inside").length} rejected`, done: state.lines.some((l) => l.candidates.length > 0), k: "step.rej" },
     { id: "picked", label: "Picked", small: pick || state.total_cents ? `${n_(state.lines.filter((l) => l.pick).length, "item", "items")} · ${money(state.total_cents)}` : "nothing passes", done: !!pick, k: "step.pick" },
     { id: "signs", label: `${cap(sheet.issuer.role || "approver")} signs`, small: seal.signed ? `signed by ${sheet.issuer.name}` : "next · on the phone", done: !!seal.signed },
-    { id: "carts", label: "Carts", small: seal.signed ? `${(seal.carts || []).length} created` : "none exist yet", done: !!seal.signed && (seal.carts || []).length > 0 },
+    { id: "carts", label: "Carts", small: isReplay() ? "none made in replay" : cartsMade().length ? `${cartsMade().length} created` : "none exist yet", done: cartsMade().length > 0 || (isReplay() && !!seal.signed) },
   ];
 }
 
@@ -411,7 +427,8 @@ function renderSteps(line, pick) {
   const steps = stepList(line, pick), current = state.seal.signed ? -1 : steps.findIndex((s) => !s.done);
   const replayBtn = aux.embed ? `<button class="replaybtn" data-replay title="How the agent got here: replay the run">▶ Replay the run</button>` : "";
   q("#steps").innerHTML = replayBtn + steps.map((s, i) => `<button class="step ${s.done ? "done" : "todo"}${i === current ? " now" : ""}${s.id === "signs" || s.id === "carts" ? " key" : ""}" data-open="step:${s.id}" ${i === current ? 'aria-current="step"' : ""}>
-    <span class="n">${s.done ? "✓" : i + 1}</span><span class="t"><span class="l">${esc(s.label)}</span><small ${s.k ? `data-k="${s.k}"` : ""}>${esc(s.small)}</small></span></button>`).join("");
+    <span class="n">${s.done ? "✓" : i + 1}</span><span class="t"><span class="l">${esc(s.label)}</span><small ${s.k ? `data-k="${s.k}"` : ""}>${esc(s.small)}</small></span></button>`).join("")
+    + `<p class="stepnow">${current >= 0 ? `Step ${current + 1} of ${steps.length}: <b>${esc(steps[current].label)}</b> · ${esc(steps[current].small)}` : `<b>Signed by ${esc(state.sheet.issuer.name)}</b> · ${steps.filter((s) => s.done).length} of ${steps.length} steps done`}</p>`;
 }
 
 // ---------- left: the list, as a document someone wrote ----------
@@ -430,11 +447,12 @@ function requirement(limit) {
 
 /** The foot of the list: the proposed cart, counted from the state, and where it stands in plain words. */
 function cartFoot() {
-  const { seal, sheet } = state, n = state.lines.filter((l) => l.pick && l.status !== "pick_up").length, carts = seal.carts || [];
+  const { seal, sheet } = state, n = state.lines.filter((l) => l.pick && l.status !== "pick_up").length, carts = cartsMade();
   const list = (names) => (names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names[names.length - 1] : names[0] || "");
-  const where = seal.signed && carts.length ? `Carts created at ${list(carts.map((c) => `<a href="${esc(c.cart_url)}" target="_blank" rel="noopener">${esc(c.store)}</a>`))}`
+  const where = isReplay() ? `Not at any store: replay makes no cart${seal.signed ? "" : `, even after ${esc(sheet.issuer.name)} signs`}`
+    : seal.signed && carts.length ? `Carts created at ${list(carts.map((c) => `<a href="${esc(c.cart_url)}" target="_blank" rel="noopener">${esc(c.store)}</a>`))}`
     : seal.signed ? "Signed; no cart link came back" : `Not at any store yet: carts are created when ${esc(sheet.issuer.name)} signs`;
-  return `<div class="cartfoot"><div class="ct"><b>${seal.signed ? "Cart" : "Proposed cart"}</b> · ${n_(n, "item", "items")} · <span data-k="cart.total">${money(state.total_cents)}</span></div><div class="cw">${where}</div></div>`;
+  return `<div class="cartfoot"><div class="ct"><b>${carts.length ? "Cart" : "Proposed cart"}</b> · ${n_(n, "item", "items")} · <span data-k="cart.total">${money(state.total_cents)}</span></div><div class="cw">${where}</div></div>`;
 }
 
 function renderDoc(current) {
@@ -551,18 +569,20 @@ function foldSummary(rows) {
 function rowHtml(c, line, pick, limits) {
   const v = verdict(c, line, pick), fail = c.status === "struck" ? -1 : firstFail(c);
   const cells = c.checks.map((ch, i) => {
+    const label = limits[i] ? `<span class="cl">${esc(limitHead(limits[i]).name)}</span>` : "";      // shown where the rows are cards and have no column heads
     if (fail >= 0 && i > fail) return `<span class="cell skip">—</span>`;
-    if (isUnclear(c, ch)) return `<span class="cell"><span class="chip unclear">${esc((statedText(ch, c) || "unclear").replace(/ no unit$/, " ?"))}</span></span>`;
-    if (ch.state === "not_stated") return `<span class="cell"><span class="chip none">not stated</span></span>`;
+    if (isUnclear(c, ch)) return `<span class="cell">${label}<span class="chip unclear">${esc((statedText(ch, c) || "unclear").replace(/ no unit$/, " ?"))}</span></span>`;
+    if (ch.state === "not_stated") return `<span class="cell">${label}<span class="chip none">not stated</span></span>`;
     const several = severalHtml(ch);
-    if (several) return `<span class="cell">${several}</span>`;
-    return `<span class="cell ${ch.pass ? "" : "bad"}">${esc(statedText(ch))}</span>`;
+    if (several) return `<span class="cell">${label}<span>${several}</span></span>`;
+    return `<span class="cell ${ch.pass ? "" : "bad"}">${label}${esc(statedText(ch))}</span>`;
   }).join("");
   const option = c.product.variant_title && !/^default/i.test(c.product.variant_title) ? `${c.product.variant_title} · ` : "";
   const img = c.product.image_url ? `<img src="${esc(c.product.image_url)}" alt="" loading="lazy" width="44" height="44" onerror="this.outerHTML='<span class=ph></span>'">` : `<span class="ph" aria-hidden="true"></span>`;
   const r = c.status === "inside" ? ratingOf(c) : null, met = c.status === "inside" ? prefsMet(c) : [];
-  const extra = (r && r.value != null && r.used && !byPrice() ? `<small class="rate">${esc(ratingText(r))}</small>` : "")      // on a row only a rating the engine orders by + (met.length ? `<small class="tag pref" title="${esc(met.map((x) => x.label).join("; "))}">preferred</small>` : "");
-  const result = v.kind === "pick" ? `<span class="res"><span class="pickd" title="${esc(v.why || "")}">✓ ${esc(v.text)}</span><small class="incartnote">${state.seal.signed ? "In the cart" : "In the proposed cart"}</small>${extra}</span>`
+  const extra = (r && r.value != null && r.used && !byPrice() ? `<small class="rate">${esc(ratingText(r))}</small>` : "")      // on a row, only a rating the engine orders by
+    + (met.length ? `<small class="tag pref" title="${esc(met.map((x) => x.label).join("; "))}">preferred</small>` : "");
+  const result = v.kind === "pick" ? `<span class="res"><span class="pickd" title="${esc(v.why || "")}">✓ ${esc(v.text)}</span><small class="incartnote">${cartsMade().length ? "In the cart" : "In the proposed cart"}</small>${extra}</span>`
     : v.kind === "also" ? `<span class="res also">✓ ${esc(v.text)}${extra}${canChoose(line, c) ? `<span class="choosebtn" role="button" tabindex="0" data-choose="${esc(c.id)}">Put this in the cart instead</span>` : ""}</span>`
     : `<span class="res no" title="${esc(v.why || "")}">✕ ${esc(v.text)}${v.extra ? ` <span class="faint">${esc(v.extra)}</span>` : ""}</span>`;
   const was = ui.was && ui.was.id === c.id && !c.picked ? `<span class="was">was recommended</span>` : "";
@@ -580,7 +600,7 @@ function renderList(line, pick) {
   const rejectedBefore = before.filter((c) => c.status !== "inside").length, also = after.filter((c) => c.status === "inside").length;
   // as many rows as fit around the pick without scrolling (one to eight), the rest behind a fold line
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize), room = q("#list").clientHeight - (innerWidth < 1180 ? 13.5 : 9.2) * rem;
-  const fit = Math.max(innerWidth < 1180 ? 0 : 1, Math.min(8, Math.floor((room - 5.4 * rem - 5.6 * rem) / (4.7 * rem))));
+  const fit = stacked() ? 2 : Math.max(innerWidth < 1180 ? 0 : 1, Math.min(8, Math.floor((room - 5.4 * rem - 5.6 * rem) / (4.7 * rem))));
   let fold = before.length > fit && !ui.open.has("above") && at >= 0 ? before.length - fit : 0;
   // while the old pick says "was picked" it stays in view: if it sits in a folded part, it is shown beside the fold line
   const pinned = fold && ui.was ? before.slice(0, fold).filter((c) => c.id === ui.was.id) : [];
@@ -768,18 +788,24 @@ function signatureHtml() {
   const { sheet, seal } = state, name = esc(sheet.issuer.name);
   if (!seal.signed) {
     const en = aux.enroll, enrolled = state.issuer_key && state.issuer_key.enrolled;
-    const link = en && (en.url || en.link || en.phone_url || en.phone), qr = !enrolled && link ? qrSvg(link) : "";
+    const link = en && (en.url || en.link || en.phone_url || en.phone), 
+      // a link to this computer cannot be opened from a phone: it is offered as a page to open here, with no code to scan
+      here = !!link && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(new URL(link, location.href).hostname),
+      qr = !enrolled && link && !here ? qrSvg(link) : "";
     const pending = ((aux.asks && aux.asks.asks) || []).filter((x) => x.status === "pending").length;
     // one place says what happens next, in plain words
     const open = Array.isArray(state.unconfirmed) ? state.unconfirmed.length : typeof state.unconfirmed === "number" ? state.unconfirmed : sheet.shopper_facts.filter((f) => f.confirmed === false).length;
-    const first = open ? `<div class="next"><b>Next:</b> ${esc(sheet.shopper.name)} confirms the house's measurements</div>` : "";
-    const next = open ? `<b>Then:</b> ${name} ${enrolled ? "signs on the phone" : "scans this to sign"}` : enrolled ? `<b>Waiting for ${name} to sign</b> · this sheet is on ${name}'s phone now` : `<b>Next:</b> ${name} scans this to sign`;
+    const waits = (state.unconfirmed_facts || []).flatMap((f) => sheet.lines.filter((l) => l.limits.some((x) => x.bound.source === "shopper" && x.bound.fact === f.id)));
+    const items = [...new Map(waits.map((l) => [l.id, l])).values()].map((l) => `<a href="#${esc(l.id)}">${esc(l.need)}</a>`).join(", ");
+    const first = open ? `<div class="next"><b>Next:</b> ${esc(sheet.shopper.name)} confirms the house's measurements${items ? `<div class="muted small">Open each item and press “Use it”: ${items}</div>` : ""}</div>` : "";
+    const next = open ? `<b>Then:</b> ${name} signs${enrolled ? " on the phone" : ""}` : enrolled ? `<b>Waiting for ${name} to sign</b> · this sheet is on ${name}'s phone now` : `<b>Next:</b> ${name} signs`;
     return `<section class="card sign"><div class="cap">What happens next</div>${first}
       <div class="enrol">${qr && en && en.code ? `<a class="qr" href="${esc(link)}" target="_blank" rel="noopener" aria-label="Open the phone page" title="Scan to open ${name}'s page on a phone · code ${esc(en.code)}">${qr}</a>` : ""}
         <div><div class="next">${next}</div>${pending ? `<div class="muted small">You asked ${name} about ${n_(pending, "limit", "limits")}</div>` : ""}
-        ${!enrolled && en && en.code ? `<div class="muted small">It opens ${name}'s page on the phone · code <span class="code">${esc(en.code)}</span></div>` : ""}</div></div>
+        ${!enrolled && en && en.code ? `<div class="muted small"><a href="${esc(link)}" target="_blank" rel="noopener">Open ${name}'s phone page</a>${here ? " in a new tab on this computer" : " or scan the code with a phone"}</div>
+        <div class="muted small">code <span class="code">${esc(en.code)}</span></div>` : ""}</div></div>
       <div class="signs"><b>${name} signs</b> ${whatIsSigned()}</div>
-      <div class="muted small">No cart exists until then</div>
+      <div class="muted small">${isReplay() ? "Replay: no cart is made and the identity check is off" : "No cart exists until then"}</div>
       </section>`;
   }
   const sig = seal.signature || {}, persona = sig.persona || (state.issuer_key && state.issuer_key.persona) || {};
@@ -787,11 +813,20 @@ function signatureHtml() {
   // how the signer is known, from the state: the server's own label when it gives one, else from the identity check
   const identity = persona.verified ? persona.label || "identity checked (sandbox)" : sig.name_basis || seal.signer_label || seal.identity || sig.identity || "self-declared";
   const differs = (c) => c.signed_total_cents != null && c.total_cents != null && c.signed_total_cents !== c.total_cents;
-  const carts = seal.carts || [];
+  const carts = cartsMade(), late = (seal.carts || []).filter((c) => !c.cart_url);
+  if (isReplay()) return `<section class="card sign signed"><div class="cap">What happened</div>
+    <div class="next part"><span class="tickmark">✓</span> <b>Signed by ${esc(who)}</b></div>
+    <div class="muted small part">This is a replay, so no store was called and no cart exists. A live run would now ask each store for a cart:</div>
+    ${(seal.carts || []).map((c) => `<div class="row part small"><span>${esc(c.store)}</span><span>${c.total_cents ? money(c.total_cents) : ""}</span></div>`).join("")}
+    <div class="row part"><a class="link" href="/seal/">See what the signature covers</a><button class="link" data-reset>Start over</button></div>
+    <div class="part muted small">${persona.verified ? esc(identity) : "Self-declared: the identity check is off in replay"}</div>
+    <div class="part muted small">${hash ? `<span>code <code class="fp" title="${esc(hash)}">${esc(hash.slice(0, 12).replace(/(.{4})(?=.)/g, "$1 "))}</code></span>` : ""}</div>
+    </section>`;
   // the carts are the action once signed: the most visible thing on the page
   return `<section class="card sign signed"><div class="cap">What happens next</div>
     <div class="next part"><span class="tickmark">✓</span> <b>Signed by ${esc(who)}</b> · ${carts.length ? `${n_(carts.length, "cart", "carts")} made` : "no cart link came back"}</div>
     ${carts.map((c) => `<a class="cartbtn part" href="${esc(c.cart_url)}" target="_blank" rel="noopener"><span>${esc(c.store)} cart</span><span>${c.total_cents ? money(c.total_cents) + " " : ""}→</span></a>${differs(c) ? `<div class="badw small part">store total differs · signed ${money(c.signed_total_cents)} · store ${money(c.total_cents)}</div>` : ""}`).join("")}
+    ${late.map((c) => `<div class="muted small part">${esc(c.store)}: ${c.mode === "pending" ? "the cart is still being created" : "no cart was created"}</div>`).join("")}
     ${carts.length ? `<div class="muted small part">You check out yourself; Sign-Off never pays.</div>` : ""}
     <div class="row part muted small"><span>${esc(identity)}</span>${hash ? `<span>code <code class="fp" title="${esc(hash)}">${esc(hash.slice(0, 12).replace(/(.{4})(?=.)/g, "$1 "))}</code></span>` : ""}</div>
     </section>`;
@@ -859,7 +894,7 @@ function trailRows(id) {
   const rows = t.events.filter((e) => e.step === id && e.own_step !== false);
   if (!rows.length) return "";
   const time = (e) => (e.at ? String(e.at).slice(11, 19) : "");
-  return `<h3>Records of this step</h3>${rows.slice(0, 10).map((e) => `<p class="rec"><span>${e.stopped ? '<b class="badw">refused</b> ' : ""}${esc(e.label || e.kind || "")}${e.detail ? ` <span class="muted">${esc(clip(e.detail, 34))}</span>` : ""}</span></p>`).join("")}
+  return `<h3>Records of this step</h3>${rows.slice(0, 10).map((e) => `<p class="rec"><span>${e.stopped ? '<b class="badw">refused</b> ' : ""}${esc(e.label || e.kind || "")}${e.detail ? ` <span class="muted">· ${esc(clip(e.detail, 34))}</span>` : ""}</span></p>`).join("")}
     <p class="small">${rows.length > 10 ? `${rows.length - 10} more. ` : ""}<a class="link" href="/trail/#${esc(id)}">Open on the Trail</a></p>`;
 }
 
@@ -887,9 +922,11 @@ function stepSheet(id, line, pick) {
       ${sa && sa.questions ? `<h3>The store's agent</h3><p>${sa.delivery_time_stated} of ${sa.about_delivery_and_returns} questions on delivery and returns came back with a delivery time. It is asked about delivery and returns only.</p>` : ""}${trailRows(id)}`;
   }
   if (id === "picked") return null;      // the pick's own sheet
-  if (id === "signs") return `<h2>${esc(cap(sheet.issuer.role || "approver"))} signs</h2><p>${state.seal.signed ? "Signed." : `${esc(sheet.issuer.name)} signs on a phone that holds the only key. No cart exists until then.`}</p>
+  if (id === "signs") return `<h2>${esc(cap(sheet.issuer.role || "approver"))} signs</h2><p>${state.seal.signed ? "Signed." : `${esc(sheet.issuer.name)} signs on a phone that holds the only key.${isReplay() ? " In replay the identity check is off." : " No cart exists until then."}`}</p>
       ${state.receipts ? `<h3>Receipts</h3>${receiptsRow()}<p class="small">Every signed request, accepted or refused, leaves a receipt that carries the hash of the one before.</p>` : ""}${trailRows(id)}`;
-  if (id === "carts") return `<h2>Carts</h2>${(state.seal.carts || []).map((c) => `<p class="rec"><a class="link" href="${esc(c.cart_url)}" target="_blank" rel="noopener">${esc(c.store)} cart ↗</a> ${c.total_cents ? money(c.total_cents) : ""}</p>`).join("") || "<p>None exist yet. A cart is created only after a verified signature on this exact sheet. Nothing is checked out or paid.</p>"}${trailRows(id)}`;
+  if (id === "carts" && isReplay()) return `<h2>Carts</h2><p>Replay makes no cart: it calls no store. ${state.seal.signed ? "These are the carts a live run would ask for." : "After the signature it lists the carts a live run would ask for."}</p>
+      ${(state.seal.carts || []).map((c) => `<p class="rec"><span>${esc(c.store)}</span> ${c.total_cents ? money(c.total_cents) : ""}</p>`).join("")}${trailRows(id)}`;
+  if (id === "carts") return `<h2>Carts</h2>${cartsMade().map((c) => `<p class="rec"><a class="link" href="${esc(c.cart_url)}" target="_blank" rel="noopener">${esc(c.store)} cart ↗</a> ${c.total_cents ? money(c.total_cents) : ""}</p>`).join("") || "<p>None exist yet. A cart is created only after a verified signature on this exact sheet. Nothing is checked out or paid.</p>"}${trailRows(id)}`;
   return null;
 }
 
@@ -1096,10 +1133,11 @@ function askSheet(limitId, line) {
 // ---------- interaction ----------
 document.addEventListener("click", (e) => {
   if (e.target.id === "replay") return closeReplay();             // a click on the dimmed page
-  const t = e.target.closest("[data-confirm], [data-replay], [data-replay-close], [data-rule], [data-choose], [data-sheet], [data-menu], [data-toggle], [data-show], [data-open], [data-close], .rowx");
+  const t = e.target.closest("[data-confirm], [data-reset], [data-replay], [data-replay-close], [data-rule], [data-choose], [data-sheet], [data-menu], [data-toggle], [data-show], [data-open], [data-close], .rowx");
   if (ui.menu && !(t && (t.dataset.sheet || t.dataset.menu !== undefined))) { ui.menu = false; ui.confirm = null; if (!t) { last.quiet = true; render(); return; } }
   if (!t || e.target.closest("a, input")) return;
   if (t.dataset.confirm) return confirmFact(t.dataset.confirm, t);
+  if (t.dataset.reset !== undefined) return startOver();
   if (t.dataset.replay !== undefined) return openReplay();
   if (t.dataset.replayClose !== undefined) return closeReplay();
   if (t.dataset.rule) return setRule(t.dataset.rule, t);
@@ -1114,6 +1152,7 @@ document.addEventListener("click", (e) => {
   last.quiet = true;
   render();
   if (ui.drawer === "shopper") q("#sayText")?.focus();
+  if (stacked() && t.classList.contains("rowx")) q("#side .why")?.scrollIntoView();      // why this one is under the rows
 });
 addEventListener("keydown", (e) => {
   if (e.key === "Escape" && !q("#replay").hidden) return closeReplay();

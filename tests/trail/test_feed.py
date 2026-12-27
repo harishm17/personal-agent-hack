@@ -88,8 +88,8 @@ def test_receipts_verified_counts_only_up_to_the_first_bad_link():
 
 def test_a_record_keeping_message_joins_the_step_in_progress_without_adding_to_its_time():
     rows = [ledger(1, "2026-11-20T11:30:00-08:00", "anthropic:x", "read figures", "model", ["store_text"]),
-            ledger(2, "2026-11-20T11:30:05-08:00", "amplitude", "event", "sponsor service"),
-            ledger(3, "2026-11-20T11:30:09-08:00", "amplitude", "event", "sponsor service")]
+            ledger(2, "2026-11-20T11:30:05-08:00", "amplitude", "event", "service"),
+            ledger(3, "2026-11-20T11:30:09-08:00", "amplitude", "event", "service")]
     out = build(egress=rows, egress_summary={"messages": 3, "to_stores": 0, "limits_in_store_messages": 0})
     kept = [e for e in out["events"] if e["detail"].startswith("amplitude")]
     assert kept[0]["step"] == "pages_read" and kept[0]["own_step"] is False and kept[0]["count"] == 2
@@ -197,7 +197,7 @@ def test_what_left_is_read_from_the_ledger_and_the_guard_and_never_claims_what_n
                    sealed_found_in_payload=[]),
             ledger(2, "2026-11-20T11:30:01-08:00", "anthropic:x", "read", "model", ["limit", "store_text"],
                    declared_classes=["store_text"], sealed_found_in_payload=["limit: 300 lb"]),
-            ledger(3, "2026-11-20T11:30:02-08:00", "senso", "check", "sponsor service", ["limit", "order"],
+            ledger(3, "2026-11-20T11:30:02-08:00", "senso", "check", "service", ["limit", "order"],
                    declared_classes=["limit", "order"], sealed_found_in_payload=["limit: 300 lb"])]
     messages = [{"store": "shop.example", "draft": "mum is 280 lb", "sent": "hello", "decision": "rewritten",
                  "removed": [{"class": "health", "text": "280 lb"}], "left": [{"class": "product", "text": "A thing"}]},
@@ -208,7 +208,7 @@ def test_what_left_is_read_from_the_ledger_and_the_guard_and_never_claims_what_n
     assert [c["id"] for c in out["columns"]] == ["agents", "anthropic:x", "senso"]
     assert [c["group"] for c in out["columns"]] == ["outside", "own", "own"]
     assert (out["totals"]["outside_payloads"], out["totals"]["outside_carried"], out["totals"]["own_carried"]) == (2, 0, 2)
-    web = left.build(sheet, None, rows + [ledger(4, "2026-11-20T11:31:00-08:00", "exa.ai", "search", "sponsor service")], [], rule, {})
+    web = left.build(sheet, None, rows + [ledger(4, "2026-11-20T11:31:00-08:00", "exa.ai", "search", "service")], [], rule, {})
     assert {c["id"]: c["group"] for c in web["columns"]}["exa.ai"] == "outside"       # recorded by its web domain
     assert cell("store_text", "anthropic:x")["state"] == "sent" and cell("store_text", "anthropic:x")["sent"] == 2
     assert cell("limit", "anthropic:x")["state"] == "found" and cell("limit", "anthropic:x")["found_items"][0]["match"] == "300 lb"
