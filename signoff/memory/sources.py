@@ -13,6 +13,7 @@ import json
 import pathlib
 
 from signoff.engine import receipts
+from signoff.store.replay import nothing_sent
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
 SHEETS = ROOT / "sheets"
@@ -179,8 +180,9 @@ def _from_receipt(chain, receipt, sheet_id):
                     key=detail.get("sheet_hash"),
                     value={"sheet_hash": detail.get("sheet_hash"), "total_cents": detail.get("total_cents"),
                            "signer": detail.get("signer"), "carts": carts},
-                    text="%s signed the order: %s, %d cart%s." % (who.get("name") or "The approver", _money(detail.get("total_cents")),
-                                                                 len(carts), "" if len(carts) == 1 else "s"),
+                    text="%s signed the order: %s, %s." % (who.get("name") or "The approver", _money(detail.get("total_cents")),
+                                                           "in replay, no cart made" if nothing_sent(carts) else
+                                                           "%d cart%s" % (len(carts), "" if len(carts) == 1 else "s")),
                     source=dict(source, key_id=receipt["key_id"], signed_request={"n": request["n"], "hash": request["hash"]}))
     return None
 

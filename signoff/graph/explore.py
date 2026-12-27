@@ -7,6 +7,7 @@ approver has signed all come from the records. A stage whose records do not exis
 import datetime
 
 from signoff.graph import build
+from signoff.store.replay import nothing_sent
 
 ASIDE = {"outside": "fail", "unclear": "unclear", "not_stated": "not_stated"}
 WORDS = {"outside": "outside", "unclear": "unclear", "not_stated": "not stated", "struck": "struck"}
@@ -301,11 +302,11 @@ def explore(records: dict, line_id: str, reviews: dict | None = None, recall: di
         edges.append({"from": pick, "verb": "waits for", "to": "gate", "owner": "system", "source": extra["gate"]["source"]})
     carts = [c for c in seal.get("carts") or [] if any(c.get("store") == p["owner"] for p in products if p.get("picked"))]
     made = build._last(records["receipts"], "carts_created", sheet_hash=seal.get("sheet_hash")) or build._last(records["receipts"], "carts_updated", sheet_hash=seal.get("sheet_hash"))
-    cart_ids = []
+    cart_ids, replayed = [], nothing_sent(carts)
     if seal.get("signed") and made:
         for c in carts:
             cid = "cart:%s" % c.get("store")
-            extra[cid] = {"id": cid, "kind": "cart", "owner": c.get("store"), "label": "cart", "sub": c.get("store"),
+            extra[cid] = {"id": cid, "kind": "cart", "owner": c.get("store"), "label": "cart, not sent" if replayed else "cart", "sub": c.get("store"),
                           "text": c.get("cart_url") or c.get("cart_id"), "source": build._receipt(made)}
             edges.append({"from": "gate", "verb": "releases", "to": cid, "owner": "issuer", "source": build._receipt(made)})
             cart_ids.append(cid)
@@ -374,7 +375,7 @@ def explore(records: dict, line_id: str, reviews: dict | None = None, recall: di
                    "node_ids_added": [], "node_ids_set_aside": [], "reason_counts": {},
                    "order": [p["id"] for p in passing], "ranked_by": ranked_by, "pick_rule": rule})
     stages.append({"id": "signature", "title": "The signature", "at": seal.get("signed_at"),
-                   "caption": ("Signed: %s." % _plural(len(cart_ids), "cart") + " created") if seal.get("signed")
+                   "caption": ("Signed. Replay: no store was called and no cart exists." if replayed else "Signed: %s created." % _plural(len(cart_ids), "cart")) if seal.get("signed")
                    else "Nothing is bought until %s signs." % issuer.get("name"),
                    "node_ids_added": ["gate"] + cart_ids, "node_ids_set_aside": [], "reason_counts": {}})
     # how long the run's own work spans, from the times its records carry (the event's messages are not the run)

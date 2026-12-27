@@ -12,6 +12,7 @@ Until the outbound ledger's rows carry the prompt's `parts`, what the frame hold
 built from (`signoff/extract/reader.py:prompt_for`: the figures' meanings and the page's text), and `model.source`
 says "prompt builder" instead of "ledger".
 """
+from signoff.store.replay import nothing_sent
 
 OPS = {">=": "≥", "<=": "≤", "==": "="}
 OP_WORDS = {">=": "at least", "<=": "at most", "==": "exactly"}
@@ -187,7 +188,8 @@ def build(state: dict, steps: list, events: list, talk=None, memory=None) -> dic
               "rule": _plain((focus.get("why") or {}).get("rule")) or ""} if pick else None
     carts = [c for c in seal.get("carts") or [] if c.get("cart_url")]
     signature = {"who": issuer.get("name"), "signed": bool(seal.get("signed")),
-                 "text": ("signed %s · %d cart%s" % (str(seal.get("signed_at") or "")[11:16], len(carts), "" if len(carts) == 1 else "s"))
+                 "text": "signed %s · %s" % (str(seal.get("signed_at") or "")[11:16], "replay, no cart made" if nothing_sent(carts) else
+                                               "%d cart%s" % (len(carts), "" if len(carts) == 1 else "s"))
                  if seal.get("signed") else "not signed · no cart exists",
                  "carts": [{"store": c.get("store"), "link": c.get("cart_url"), "total": _money(c.get("total_cents"))} for c in carts]}
 

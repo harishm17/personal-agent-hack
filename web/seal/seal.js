@@ -213,7 +213,7 @@ function renderTries() {
     <div class="cap send">Send one yourself · these are real requests to this server. Send them from anywhere.</div>` +
     tries().map((t) => {
       const r = ui.tried[t.id];
-      const open = !r ? "" : `<div class="proof ${r.through ? "through" : ""}"><pre>POST ${PATH}\n${esc(shorten(r.body))}</pre><pre>HTTP ${r.status}${r.through ? "  NOT refused: tell the integrator" : ""}\n${esc(r.raw)}</pre></div>`;
+      const open = !r ? "" : `<div class="proof ${r.through ? "through" : ""}"><pre>POST ${PATH}\n${esc(shorten(r.body))}</pre><pre>HTTP ${r.status}${r.through ? "  not refused" : ""}\n${esc(r.raw)}</pre></div>`;
       return `<div class="try"><span>${esc(t.label)}</span><span class="sent">${esc(t.sent)}</span>
         ${t.off ? "" : `<button class="link" data-try="${t.id}" ${ui.trying ? "disabled" : ""}>Send</button><button class="link" data-curl="${t.id}">${ui.copied === t.id ? "copied" : "copy as curl"}</button>`}</div>${open}`;
     }).join("");
@@ -221,7 +221,7 @@ function renderTries() {
 
 // ---------- who holds what ----------
 function renderLanes() {
-  const p = ui.proof, who = p.approver.name || "the approver", carts = p.carts.length;
+  const p = ui.proof, who = p.approver.name || "the approver", replay = p.mode === "replay", carts = replay ? 0 : p.carts.length;
   const holds = (cls, icon, text) => `<span class="holds ${cls}">${icon}${esc(text)}</span>`;
   const events = p.events.map((e, i) => {
     const a = LANE[e.from], b = LANE[e.to], t = `<time>${clock(e.at)}</time>`;
@@ -233,7 +233,7 @@ function renderLanes() {
     <div class="lg head"><span></span>
       <div class="lane"><b>${esc(who)}'s phone</b>${p.public_key ? holds("priv", ICON.key, "private key") : holds("none", ICON.key, "no key yet")}<span class="cap">made on the phone, never leaves it</span></div>
       <div class="lane"><b>Sign-Off, the agent</b>${p.public_key ? holds("", ICON.key, "public key " + short(p.public_key.key_id)) : holds("none", ICON.key, "no public key")}<span class="cap">can check a signature, cannot make one</span></div>
-      <div class="lane"><b>The stores</b>${carts ? holds("", "", carts + (carts === 1 ? " cart" : " carts")) : holds("none", "", "no cart")}<span class="cap">${carts ? "made after the check, from the signed picks" : "none until a signature verifies"}</span></div>
+      <div class="lane"><b>The stores</b>${carts ? holds("", "", carts + (carts === 1 ? " cart" : " carts")) : holds("none", "", "no cart")}<span class="cap">${carts ? "made after the check, from the signed picks" : replay ? "replay calls no store" : "none until a signature verifies"}</span></div>
     </div><div class="evs">${events.join("") || `<div class="lg ev" style="--a:2"><time></time><span class="at empty">Nothing has happened in this run yet</span></div>`}</div>`;
   ui.played = true;
 }

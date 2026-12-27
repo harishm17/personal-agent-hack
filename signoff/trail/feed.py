@@ -13,6 +13,8 @@ import re
 import threading
 import time
 
+from signoff.store.replay import nothing_sent
+
 GAP_S = 90          # records of one kind closer together than this are one event
 ITEMS = 30          # at most this many records are listed inside one event; the rest are counted in `more`
 
@@ -303,6 +305,8 @@ def _atoms(src: dict) -> list:
             mark = REQUEST_MARK.get(d.get("request"), "request")
             words = "%s %s" % (_plain(d.get("request")) or "request", "refused" if refused else "accepted")
         carts = d.get("carts") if isinstance(d.get("carts"), list) else None
+        if mark == "cart" and nothing_sent(carts):
+            to_lane, words = "agent", "replay: carts prepared, no store called"
         add(r.get("at"), step if _epoch(r.get("at")) is not None else None, kind, mark, lane, to_lane,
             words.capitalize(), "", source="receipt", units=len(carts) if carts else 1, stopped=refused,
             ref="receipt %s" % r.get("n"), detail=str(d.get("refused_because") or _scalars(d)),
@@ -315,6 +319,8 @@ def _atoms(src: dict) -> list:
         name = str(c.get("name") or "tool").split(".")[-1]
         words = _plain(name)
         step, kind, one, many = TOOL_PLACE.get(name, (None, "action", words + " call", words + " calls"))
+        if name == "create_cart" and (src.get("state") or {}).get("mode") == "replay":
+            one, many = "cart prepared, not sent", "carts prepared, not sent"
         ok, ms = c.get("success") is not False, c.get("duration_ms")
         add(c.get("at"), step if _epoch(c.get("at")) is not None else None, kind, "tool", "agent", "agent",
             one if ok else one + " failed", many if ok else many + " failed", source="tools",
@@ -362,7 +368,7 @@ def _atoms(src: dict) -> list:
     # carts, as the stores returned them
     for c in (state.get("seal") or {}).get("carts") or []:
         made = bool(c.get("cart_url"))
-        add(c.get("created_at"), "carts", "action", "cart", "stores", "agent", "Cart created" if made else "Cart pending",
+        add(c.get("created_at"), "carts", "action", "cart", "stores", "agent", "Cart prepared, not sent" if c.get("mode") == "replay" else "Cart created" if made else "Cart pending",
             "", detail=" · ".join(x for x in (c.get("store") or "", _money(c.get("total_cents")), c.get("mode") or "") if x),
             ref=c.get("cart_id"), source="cart", facts=["price"],
             item={"title": c.get("store") or "", "source": c.get("store"), "link": c.get("cart_url"),
@@ -502,7 +508,7 @@ def _step_subs(state: dict) -> dict:
             "picked": " · ".join(x for x in (n(counts.get("lines_ready"), "item", "items"), _money(state.get("total_cents"))) if x)
             if counts.get("lines_ready") else "",
             "signs": ("signed %s" % at).strip() if seal.get("signed") else ("from the phone" if state else ""),
-            "carts": n(len(carts), "cart", "carts") if carts else ("none exist yet" if state else "")}
+            "carts": "replay: none made" if nothing_sent(carts) else n(len(carts), "cart", "carts") if carts else ("none exist yet" if state else "")}
 
 
 def _steps(events: list, state: dict, classes=(), run_started=None) -> list:

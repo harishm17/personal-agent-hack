@@ -13,6 +13,7 @@ import json
 from fastapi import APIRouter
 
 from signoff import config
+from signoff.store.replay import nothing_sent
 
 router = APIRouter()
 LANES = ("phone", "agent", "stores")
@@ -69,13 +70,14 @@ def events(receipts: list, seal: dict) -> list:
             out.append({"at": r["at"], "from": "agent", "to": "agent", "text": "verified with the public key"})
             carts = [c for c in (seal or {}).get("carts", []) if c.get("cart_url") or c.get("cart_id")]
             if carts:
-                replay = all(c.get("mode") == "replay" for c in carts)
-                out.append({"at": carts[0].get("created_at") or r["at"], "from": "agent", "to": "stores",
-                            "text": "%d cart%s created%s" % (len(carts), "" if len(carts) == 1 else "s", " · replay" if replay else "")})
+                sent = not nothing_sent(carts)
+                n = "%d cart%s" % (len(carts), "" if len(carts) == 1 else "s")
+                out.append({"at": carts[0].get("created_at") or r["at"], "from": "agent", "to": "stores" if sent else "agent",
+                            "text": n + " created" if sent else "replay: %s prepared, no store called" % n})
                 checked = [c for c in carts if "lines_checked" in c]
                 if checked:
-                    ok = sum(1 for c in checked if c["lines_checked"])
-                    out.append({"at": carts[0].get("created_at") or r["at"], "from": "stores", "to": "agent", "bad": ok < len(checked),
+                    ok = sum(1 for c in checked if c["lines_checked"] and not c.get("line_differences"))
+                    out.append({"at": carts[0].get("created_at") or r["at"], "from": "stores" if sent else "agent", "to": "agent", "bad": ok < len(checked),
                                 "text": "cart lines match the signed picks · %d of %d" % (ok, len(checked))})
     for e in out:
         e.pop("what", None)
