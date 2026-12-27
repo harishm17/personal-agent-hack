@@ -216,5 +216,9 @@ def test_the_phone_link_uses_the_address_the_laptop_is_on(env, monkeypatch):
     monkeypatch.setattr(api.config, "public_url", lambda: "")
     got = env.client.get("http://localhost:4430/api/issuer/enroll-code").json()
     assert got["url"] == "http://localhost:4430/phone/?code=" + got["code"]
+    for host, address in (("127.0.0.1:4430", "127.0.0.1:4430"), ("[::1]:4430", "[::1]:4430"), ("evil.example", "localhost:80"),
+                          ("localhost.evil.example:4430", "localhost:80"), ("localhost:4430@evil.example", "localhost:80")):
+        link = env.client.get("/api/issuer/enroll-code", headers={"host": host}).json()["url"]
+        assert link.startswith("http://%s/phone/?code=" % address), host
     monkeypatch.setattr(api.config, "public_url", lambda: "https://example.test")
     assert env.client.get("/api/issuer/enroll-code").json()["url"].startswith("https://example.test/phone/?code=")

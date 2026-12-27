@@ -8,6 +8,7 @@ from __future__ import annotations
 import importlib
 import inspect
 import json
+import re
 import secrets
 import threading
 import time
@@ -145,13 +146,26 @@ def _laptop_only(request: Request) -> bool:
     return host in ("127.0.0.1", "::1", "localhost", "testclient")
 
 
+_THIS_COMPUTER = re.compile(r"(localhost|127\.0\.0\.1|\[::1\])(:\d{1,5})?")
+
+
+def _laptop_address(request: Request) -> str:
+    """The address the laptop itself is using, for a link that carries the enrolment code. The Host header is the caller's
+    word, so it is used only when it names this computer; otherwise localhost with the port the server listens on."""
+    host = (request.headers.get("host") or "").lower()
+    if not _THIS_COMPUTER.fullmatch(host):
+        port = (request.scope.get("server") or (None, None))[1]
+        host = "localhost:%d" % port if port else "localhost"
+    return "%s://%s" % (request.url.scheme if request.url.scheme in ("http", "https") else "http", host)
+
+
 @router.get("/api/issuer/enroll-code")
 def enroll_code(request: Request):
     """The one-time code that enrolling the approver's phone needs, and the link that carries it. Laptop only:
     through the tunnel this answers 403 `local_only`. A new code after every reset."""
     if not _laptop_only(request):
         return JSONResponse({"error": "local_only", "detail": "The enrolment code is shown on the laptop."}, status_code=403)
-    url = config.public_url() or str(request.base_url).rstrip("/")  # the host and port the laptop itself is using
+    url = config.public_url() or _laptop_address(request)
     return {"code": keystore.code, "enrolled": bool(keystore.key), "url": "%s/phone/?code=%s" % (url, keystore.code)}
 
 
