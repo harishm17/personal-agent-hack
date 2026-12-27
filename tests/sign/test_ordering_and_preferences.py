@@ -1,4 +1,4 @@
-"""G22: the phone names the ordering the shopper chose and lists preferences as preferences; a changed ordering is caught
+"""The phone names the ordering the shopper chose and lists preferences as preferences; a changed ordering is caught
 by the hash the phone signed."""
 import json
 import subprocess

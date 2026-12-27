@@ -1,6 +1,6 @@
-"""K6: the page's four attempts as real POSTs to SIGN's real route (`/api/issuer/request`), before she signs and
+"""The page's four attempts as real POSTs to the real route (`/api/issuer/request`), before she signs and
 after. Each asserts the server's status and error, that the refusal is a receipt in the run's chain, and that the key,
-`seq`, the engine and the carts are as they were. The engine and the store are SIGN's own test stand-ins."""
+`seq`, the engine and the carts are as they were. The engine and the store are the signing tests' stand-ins."""
 import json
 
 import pytest

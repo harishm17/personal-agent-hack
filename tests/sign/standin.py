@@ -1,5 +1,5 @@
 """A small stand-in for signoff.engine.state and signoff.store.cart, built on fixtures/state.json.
-Follows the signatures in CONTRACT.md only; the real modules replace it at the first sync."""
+It has the same function signatures as the real modules."""
 import copy
 import hashlib
 import json

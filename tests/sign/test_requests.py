@@ -242,7 +242,7 @@ def test_a_sign_request_refused_as_stale_is_spent_and_never_accepted_later(env):
 
 
 def test_the_approver_cannot_sign_over_a_measurement_its_owner_has_not_confirmed(env):
-    """E34: while the engine's state lists an unconfirmed measurement, a sign request is refused in plain words,
+    """While the engine's state lists an unconfirmed measurement, a sign request is refused in plain words,
     nothing is created, and the refused request is spent like any other."""
     env.engine.state["unconfirmed"] = ["tub_inside_width", "door_clear_opening"]
     env.engine.state["unconfirmed_text"] = "Elena has not confirmed: tub inside width, bathroom door clear opening"

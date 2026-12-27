@@ -1,4 +1,4 @@
-"""The independent review's holes in the approver path (H3, H6)."""
+"""The independent review's holes in the approver path (H3 and H6 in docs/approver-review.md)."""
 import json
 import subprocess
 

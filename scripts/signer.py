@@ -1,13 +1,13 @@
-"""Plays the approver's phone from the laptop, for rehearsing the big screen without a phone: enrols a fresh P-256 key
+"""Plays the approver's phone from the command line, to try the screen without a phone: enrols a fresh P-256 key
 with the laptop's one-time code, then sends signed requests exactly as web/phone does (ECDSA over the payload's bytes,
-raw r||s, base64url). Use it against your own dev port, in replay mode, never against main during the demo.
+raw r||s, base64url). Use it in replay mode: in live mode a signature makes real carts.
 
-  uv run python demo/signer.py --base http://localhost:8003 enrol
-  uv run python demo/signer.py --base http://localhost:8003 limit L5.length 24 [--after 3]
-  uv run python demo/signer.py --base http://localhost:8003 strike L5 [--after 3]      (strikes the current pick)
-  uv run python demo/signer.py --base http://localhost:8003 sign [--after 3]
-  uv run python demo/signer.py --base http://localhost:8003 reset
-The key is kept in the scratch file given by --key (default: demo/shots/signer-key.json, not committed).
+  uv run python scripts/signer.py --base http://localhost:8800 enrol
+  uv run python scripts/signer.py --base http://localhost:8800 limit L5.length 24 [--after 3]
+  uv run python scripts/signer.py --base http://localhost:8800 strike L5 [--after 3]      (strikes the current pick)
+  uv run python scripts/signer.py --base http://localhost:8800 sign [--after 3]
+  uv run python scripts/signer.py --base http://localhost:8800 reset
+The key is kept in the scratch file given by --key (default: signoff/sign/_runtime/signer-key.json, not committed).
 """
 import argparse
 import base64
@@ -31,8 +31,8 @@ def load_key(path):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--base", default="http://localhost:8003")
-    ap.add_argument("--key", default="demo/shots/signer-key.json")
+    ap.add_argument("--base", default="http://localhost:8800")
+    ap.add_argument("--key", default="signoff/sign/_runtime/signer-key.json")
     ap.add_argument("--after", type=float, default=0, help="seconds to wait before sending")
     ap.add_argument("what", choices=["enrol", "limit", "strike", "sign", "reset"])
     ap.add_argument("args", nargs="*")
@@ -66,7 +66,7 @@ def main():
     elif a.what == "strike":
         line = next(l for l in state["lines"] if l["line_id"] == a.args[0])
         pick = next(c for c in line["candidates"] if c["picked"])
-        payload.update(type="strike", line_id=line["line_id"], product_key=pick["product"]["product_key"], reason="rehearsal strike from demo/signer.py")
+        payload.update(type="strike", line_id=line["line_id"], product_key=pick["product"]["product_key"], reason="test strike from scripts/signer.py")
     else:
         payload.update(type="sign_sheet", sheet_hash=http.get("/api/sheet/canonical").json()["sheet_hash"])
     text = json.dumps(payload)

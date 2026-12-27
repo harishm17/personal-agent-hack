@@ -5,8 +5,8 @@
     answers under data/<sheet id>/ and everything read from them under data/figures/<sheet id>/.
 
 It does not depend on which folders happen to exist: a sheet whose pool has not been fetched has no pool,
-it never borrows another sheet's. The pool, raw replies and store answers are the STORE stream's; figures and
-what is read from the order are the ENGINE stream's. `SIGNOFF_POOL_DIR` points a sheet's pool elsewhere for a trial.
+it never borrows another sheet's. The pool, raw replies and store answers are written by `signoff.store`;
+figures and what is read from the order by `signoff.extract`. `SIGNOFF_POOL_DIR` points a sheet's pool elsewhere for a trial.
 """
 import json
 import os

@@ -1,4 +1,4 @@
-"""The phone and the seal say a check happened only when a verdict for the signed hash exists (G19)."""
+"""The phone and the seal say a check happened only when a verdict for the signed hash exists."""
 import json
 import pathlib
 import subprocess

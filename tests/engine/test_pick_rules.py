@@ -1,5 +1,5 @@
-"""The shopper chooses the ordering among the products that pass (E30), and an order's rule may be a preference
-instead of a requirement (E31). Fixture pool; the ratings here are invented for the test and never reach a sheet."""
+"""The shopper chooses the ordering among the products that pass, and an order's rule may be a preference
+instead of a requirement. Fixture pool; the ratings here are invented for the test and never reach a sheet."""
 import json
 import pathlib
 

@@ -1,5 +1,5 @@
 """A state for sheet 2 (the plumber's fixture list) built with the engine's own rules from a small synthetic pool of
-four stores, so tests of SIGN run on the second sheet's shape: names, lines T1 to T4, units gpf and gpm, an `==` limit."""
+four stores, so the signing tests run on the second sheet's shape: names, lines T1 to T4, units gpf and gpm, an `==` limit."""
 import json
 
 from signoff.engine import rules
@@ -40,7 +40,7 @@ def build():
     answers = [{"store": s, "asked_at": NOW, "question": "q", "answer": "a", "delivery": {"stated": True, "quote": "Ships in 3 to 5 days", "days_low": 3, "days_high": 5},
                 "returns": {"returnable": "yes", "fee": None, "quote": "Returns within 30 days", "applies_to": "all"}} for s in STORES]
     keep = rules.unit_name
-    rules.unit_name = lambda u: u if u else None   # gpf and gpm are ENGINE's to add; the shape is what these tests need
+    rules.unit_name = lambda u: u if u else None   # gpf and gpm are not declared here; the shape is what these tests need
     try:
         return rules.build_state(sheet, pool, figures, answers, [], "fixture")
     finally:

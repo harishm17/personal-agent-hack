@@ -106,7 +106,7 @@ def test_sql_agrees_with_engine_on_fixtures_and_random_limits(db):
 @pytest.mark.live
 def test_sql_handles_equals_and_units_on_sheet2(db, monkeypatch):
     """T1.rough_in `==` the measured 10 in, flush `<=` 1.28 gpf (a dual flush is a spread: the full flush decides), faucet gpm,
-    and a figure in another unit never counts. Reference: the rules written out here (the engine's `==` is ENGINE's)."""
+    and a figure in another unit never counts. Reference: the rules written out here (`==` is tested with the engine)."""
     sheet = json.loads((ROOT / "sheets" / "sheet2.json").read_text())
     pool = [{"store": "s.com", "product_id": "p%d" % i, "variant_id": "v%d" % i, "title": "t%d" % i, "price_cents": 100 + i,
              "url": "u", "text": "x", "fetched_at": "t", "product_key": "k%d" % i, "line_ids": ["T1"]} for i in range(6)]

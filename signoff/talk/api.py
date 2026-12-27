@@ -1,4 +1,4 @@
-"""Routes of the TALK stream. GET /api/talk/threads is open; the POST routes are laptop only (app.py guards /api/talk/)."""
+"""The conversations' routes. GET /api/talk/threads is open; the POST routes are laptop only (app.py guards /api/talk/)."""
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 

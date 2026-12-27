@@ -40,7 +40,7 @@ _kick = threading.Event()  # set: start the next run now, without the debounce
 
 def blocking_verdicts() -> tuple:
     """`conflict` and `unsupported` stop a signature (after up to three tries on `unsupported`, see `judge`).
-    SENSO_BLOCK_UNSUPPORTED=0 relaxes it to `conflict` only, as a switch for the day if the judge turns flaky."""
+    SENSO_BLOCK_UNSUPPORTED=0 relaxes it to `conflict` only, for a time when the judge is unsteady."""
     return ("conflict",) if config.env("SENSO_BLOCK_UNSUPPORTED") == "0" else BLOCKING
 
 

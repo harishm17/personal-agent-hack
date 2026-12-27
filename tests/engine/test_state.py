@@ -188,7 +188,7 @@ def test_reset_is_complete_and_text_checks_follow_the_sheet_they_were_run_on():
 
 def test_a_change_between_verification_and_sealing_is_never_sealed_as_if_signed():
     """The seal race: the phone signed hash H, the stores are being called, and a measurement changes."""
-    signed = state.sheet_hash()  # what SIGN verified against
+    signed = state.sheet_hash()  # what the signature was verified against
     state.set_shopper_fact("toilet_rim_height", 14.0)  # arrives while the carts are being created
     assert state.sheet_hash() != signed
     with pytest.raises(state.EngineError) as refused:
@@ -370,7 +370,7 @@ def test_one_value_has_one_fingerprint_however_it_arrived():
     state.apply_issuer({"type": "set_limit", "limit_id": "L2.capacity", "value": 325.0})
     state.apply_issuer({"type": "set_limit", "limit_id": "L2.capacity", "value": 300.0})  # 300 in the file, back as a decimal
     assert state.sheet_hash() == first
-    state.confirm_shopper_fact("toilet_rim_height")   # confirming is itself signed (E34), so the measurement starts confirmed
+    state.confirm_shopper_fact("toilet_rim_height")   # confirming is itself signed, so the measurement starts confirmed
     first, text = state.sheet_hash(), state.canonical_sheet()
     was = next(f for f in state.get_state()["sheet"]["shopper_facts"] if f["id"] == "toilet_rim_height")["value"]
     state.set_shopper_fact("toilet_rim_height", was + 0.5)
@@ -382,7 +382,7 @@ def test_one_value_has_one_fingerprint_however_it_arrived():
 
 
 def test_a_home_measurement_says_which_message_its_number_was_quoted_from(monkeypatch, tmp_path):
-    """E33: provenance for the screen, from the sheet's context file; shown, not signed, and never on a limit."""
+    """Provenance for the screen, from the sheet's context file; shown, not signed, and never on a limit."""
     s = state.get_state()
     assert all("suggested_from" not in f for f in s["sheet"]["shopper_facts"])       # sheet 1 has no context file
     first_hash, first_text = state.sheet_hash(), state.canonical_sheet()
@@ -410,7 +410,7 @@ def test_a_home_measurement_says_which_message_its_number_was_quoted_from(monkey
     assert "suggested_from" not in json.dumps(s["sheet"]["lines"])                    # a limit is prescribed, never suggested
     assert state.sheet_hash() == first_hash and state.canonical_sheet() == first_text  # shown, not signed: no hash moves
     was = facts[1]["value"]
-    state.confirm_shopper_fact(facts[1]["id"])                                        # confirming is signed (E34); provenance is not
+    state.confirm_shopper_fact(facts[1]["id"])                                        # confirming is signed; provenance is not
     first_hash = state.sheet_hash()
     s = state.set_shopper_fact(facts[1]["id"], was + 0.5)                             # she changes it: her value stands
     fact = s["sheet"]["shopper_facts"][1]
@@ -421,7 +421,7 @@ def test_a_home_measurement_says_which_message_its_number_was_quoted_from(monkey
 
 
 def test_a_suggested_measurement_is_unconfirmed_until_its_owner_confirms_it():
-    """E34: the agent's value is a suggestion; picks use it, the state says so, and confirming is the owner's act."""
+    """The agent's value is a suggestion; picks use it, the state says so, and confirming is the owner's act."""
     s = state.get_state()
     facts = s["sheet"]["shopper_facts"]
     assert all(f["confirmed"] is False and f["confirmed_at"] is None for f in facts)

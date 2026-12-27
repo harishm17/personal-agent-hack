@@ -1,4 +1,4 @@
-"""G23: the shopper asks the approver to move a limit; the approver decides on her phone.
+"""The shopper asks the approver to move a limit; the approver decides on her phone.
 
 An ask is a record and nothing else: it changes nothing in the sheet and nothing under the hash. Accepting it is the
 approver's own signed `set_limit` carrying the `ask_id`; declining is a signed `decline_ask`. Both go through the one

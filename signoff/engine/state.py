@@ -1,6 +1,6 @@
 """The sheet's state, held in memory and recomputed by code on every change.
 
-Signatures are fixed by CONTRACT.md "In-process calls". The dict returned by these functions is shared:
+The rules it follows are written out in docs/design.md. The dict returned by these functions is shared:
 read it, do not change it. Limits and strikes change only through `apply_issuer`, which `signoff.sign`
 calls after it has verified a signed request. Nothing here is reachable from a model.
 """
@@ -181,7 +181,7 @@ _raw_cache = {}
 def _load_variants(pool, from_data):
     """What the store says about each candidate's option: `{(store, product_id, variant_id): {...}}`. The option's
     title, how many options are on sale and the other options' names come from the pool row; the currency from
-    the store's own reply as STORE cached it (raw/), USD being what every store here answers in."""
+    the store's own reply as saved with the pool (raw/), USD being what every store here answers in."""
     if not from_data:
         return {}
     currency, raw = {}, _dirs()[0] / "raw"
@@ -251,7 +251,7 @@ def _load_second(pool, from_data):
 
 
 def _require_agreement(figures, second, strict=True):
-    """Both readers must agree (E27): a statement of the reference counts only when the second reader, on its
+    """Both readers must agree: a statement of the reference counts only when the second reader, on its
     own, reports the same number(s) for that figure on that page. Where they report different numbers, or only
     one of them reports the figure, the statement is kept and shown but cannot be compared: the check is
     unclear, with the reason. A found quote shows where a number came from; two readers agreeing is what
@@ -291,7 +291,7 @@ def _require_agreement(figures, second, strict=True):
 
 
 def _option_names(pool, figures, sheet):
-    """An option's own name is a statement about it, and a statement about another size is not (the E26 rule).
+    """An option's own name is a statement about it, and a statement about another size is not.
 
     For a candidate that is one option of a product whose name states a figure ("18 Inch"): the name becomes a
     statement of that figure with its span in the candidate's text; page statements that give the same value,

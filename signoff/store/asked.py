@@ -5,7 +5,7 @@ answered "does not specify" for pages that do state the figure, so that proves n
 
 Replies are cached verbatim in data/store_answers/asked/<store>.json, a list of
 {store, product_id, figure, question, reply, asked_at, ...}. The same question is never asked twice, and in replay mode
-(SIGNOFF_MODE=replay) nothing is asked: the cache answers. This module does not parse figures; ENGINE reads the replies.
+(SIGNOFF_MODE=replay) nothing is asked: the cache answers. This module does not parse figures; the engine reads the replies.
 """
 import datetime
 import html

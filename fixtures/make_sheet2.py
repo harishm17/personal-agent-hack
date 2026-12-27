@@ -1,10 +1,10 @@
 """Writes web/screen/fixture-sheet2.json: sheets/sheet2.json run over placeholder products (no real brand, no real
-store text), so the screen can be built for sheet 2 before the engine serves it. Drawn with /?fixture=sheet2.
+store text), so the screen can be drawn for sheet 2 without the engine. Drawn with /?fixture=sheet2.
 
 The decision records come from fixtures/make_state.py; the checks, picks and counts are then worked out again by
 web/screen/model.js `simulate` (it knows the `==` op and the pick rule by id, which the reference code does not).
 
-Run: uv run python demo/make_sheet2_fixture.py
+Run: uv run python fixtures/make_sheet2.py
 """
 import importlib.util
 import json

@@ -2,7 +2,7 @@ from signoff.sign import persona
 
 
 def start(env):
-    """The phone starts the identity check with a signed request (H3), not an open route."""
+    """The phone starts the identity check with a signed request, not an open route."""
     return env.client.post("/api/issuer/request", json=env.phone.request("persona_start"))
 
 

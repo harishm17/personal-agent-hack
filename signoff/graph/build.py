@@ -1,6 +1,6 @@
 """The run's knowledge as one graph, built only from records that already exist.
 
-Input: the body of GET /api/state, the receipt chain, the order document's text and, when the MEMORY stream has
+Input: the body of GET /api/state, the receipt chain, the order document's text and, when the memory has
 rows, those. Output: nodes and edges. Every node and every edge carries its owner (issuer, shopper, a store's
 domain, or system) and its source (a file with an offset or a pointer, a store page with an offset, or a
 receipt hash). Nothing is added without a source: a record that names none is left out and counted in `skipped`.
@@ -78,7 +78,7 @@ def _stated(term):
 
 
 def _remembered(memory, skipped) -> dict:
-    """The MEMORY stream's proved rows, by what they are about. A row that no record proves, or that names no
+    """The memory's proved rows, by what they are about. A row that no record proves, or that names no
     source, is never used: it is counted in `skipped`."""
     held = {"home_measurement": {}, "strike": {}, "store_answer": {}, "purchase": {}}
     for row in sorted(memory or [], key=lambda r: str(r.get("created_at") or "")):

@@ -1,4 +1,4 @@
-"""Two one-line helpers every SIGN module uses: a receipt in the engine's chain and a row in the outbound ledger.
+"""Two one-line helpers every module here uses: a receipt in the engine's chain and a row in the outbound ledger.
 Both never raise and never wait, so an audit failure can never stop a signature or a check."""
 from __future__ import annotations
 

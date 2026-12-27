@@ -1,4 +1,4 @@
-"""SIGN routes: enrol the issuer's phone key, accept signed requests, Persona, Senso, reset.
+"""The approver's routes: enrol the issuer's phone key, accept signed requests, Persona, Senso, reset.
 
 The only way a limit changes, a line is struck or carts are created is `POST /api/issuer/request` with a
 verified signature. Engine and store are reached through `get_engine()` and `get_cart()` so tests can stand in
@@ -49,7 +49,7 @@ def get_engine():
 
 
 def get_cart():
-    return importlib.import_module("signoff.sign.carts")  # create_cart through STORE's ucp, with the store's lines kept
+    return importlib.import_module("signoff.sign.carts")  # create_cart through signoff.store.ucp, with the store's lines kept
 
 
 def _now() -> str:
@@ -631,7 +631,7 @@ async def admin_persona_simulate(request: Request):
     return await run_in_threadpool(persona.simulate, str(body.get("action", "")))
 
 
-# ---- the shopper's ask (G23) ---------------------------------------------------------------------------
+# ---- the shopper's ask ---------------------------------------------------------------------------
 
 def _asks_now() -> dict:
     try:

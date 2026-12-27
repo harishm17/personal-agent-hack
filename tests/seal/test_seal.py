@@ -1,5 +1,5 @@
 """The signature page's check, on a real saved signature: `proof-signed.json` is `GET /api/seal/proof` from a run on
-the TALK dev port (20 Nov 14:38, sheet 4, replay mode; the key was made and the message signed by demo/signer.py, the
+a dev server (20 Nov 2026, sheet 4, replay mode; the key was made and the message signed by scripts/signer.py, the
 identity inquiry is a Persona sandbox one). Nothing in these files was written by hand."""
 import hashlib
 import json
@@ -94,7 +94,7 @@ def test_the_one_line_is_counted_from_the_canonical_sheet(proof):
     assert s["code"].replace(" ", "") == proof["sheet_hash"][:12]
 
 
-# ---- K6: the four attempts the page makes, against SIGN's own check (no server, no network) ----
+# ---- the four attempts the page makes, against the server's own check (no server, no network) ----
 
 def _signed(key, payload: dict) -> dict:
     import base64

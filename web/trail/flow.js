@@ -87,7 +87,7 @@ function draftHtml(t) {
 }
 
 /** To the store's own agent: the draft, the guard as a line the message crosses, the store's reply.
- *  With a guard record (TALK's), the removed spans stop at the line; without one, the question and reply as saved. */
+ *  With a guard record, the removed spans stop at the line; without one, the question and reply as saved. */
 function guardRow(f) {
   const t = f.talk, a = f.asked;
   if (!t && !a) return "";

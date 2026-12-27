@@ -1,4 +1,4 @@
-"""Keys and settings. Integrator-owned. Never print or log a value from here."""
+"""Keys and settings. Never print or log a value from here."""
 import os
 import pathlib
 
@@ -7,7 +7,7 @@ from dotenv import load_dotenv
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 KEYS_FILE = pathlib.Path.home() / ".config" / "tokensand.env"
 
-# The shared keys file first (every worktree sees a key the moment it is added), then this checkout's .env.
+# An optional keys file in the home folder first (one file for several checkouts), then this checkout's .env, which wins.
 load_dotenv(KEYS_FILE)
 load_dotenv(ROOT / ".env", override=True)
 
@@ -26,7 +26,7 @@ def have(name: str) -> bool:
 
 
 def public_url() -> str:
-    """The day's tunnel address, no trailing slash. Empty until the tunnel is up."""
+    """The app's public https address, no trailing slash. Empty when there is none."""
     return (env("PUBLIC_URL") or "").rstrip("/")
 
 

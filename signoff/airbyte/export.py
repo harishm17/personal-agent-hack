@@ -5,7 +5,7 @@
   order.csv            the issuer's limits, one row per limit, from the sheet (invented)
   order_doc.jsonl      the order document (the text the issuer wrote), when the sheet names one
 
-Where a sheet's files live is STORE's rule, `signoff.store.sheetctx` (see `_dir`). Run: uv run python -m signoff.airbyte.export [sheet_id]
+Where a sheet's files live is decided by `signoff.store.sheetctx` (see `_dir`). Run: uv run python -m signoff.airbyte.export [sheet_id]
 """
 import csv
 import json
@@ -30,7 +30,7 @@ def load_sheet(sheet_id: str, root: pathlib.Path = ROOT) -> dict:
 
 
 def _dir(kind: str, sheet_id: str) -> pathlib.Path:
-    """STORE's one path rule (signoff.store.sheetctx): sheet1 keeps data/pool and data/store_answers, any other
+    """The one path rule (signoff.store.sheetctx): sheet1 keeps data/pool and data/store_answers, any other
     sheet keeps data/<sheet id>/pool and data/<sheet id>/store_answers. `kind` is "pool" or "store_answers"."""
     from signoff.store import sheetctx
     return sheetctx.pool_dir(sheet_id) if kind == "pool" else sheetctx.answers_dir(sheet_id)

@@ -1,5 +1,5 @@
 """GET /api/seal/proof: everything a browser needs to check the approver's signature for itself, and the run's signing
-events in order. Read-only, composed from what ENGINE and SIGN already hold; nothing here writes state.
+events in order. Read-only, composed from what the engine and `signoff.sign` already hold; nothing here writes state.
 
 How the signature works (signoff/sign/verify.py, web/phone/index.html, signoff/engine/state.py):
 - the fingerprint is the SHA-256, in hex, of the UTF-8 bytes of the canonical sheet (`canonical`, exactly as given here);
@@ -89,7 +89,7 @@ def events(receipts: list, seal: dict) -> list:
 def summary(canonical: str, sheet_hash: str | None, name: str | None) -> dict:
     """The one line for every place the signing shows: counted from the canonical sheet itself, with the fingerprint's
     short code (the first twelve hex characters in fours). The phone and the screen can compute the same from their own
-    copy of the canonical sheet and its hash; the rule is in NOTES/SCREEN.md and NOTES/SIGN.md."""
+    copy of the canonical sheet and its hash; the rule is in docs/design.md."""
     lines = json.loads(canonical)["lines"]
     picks = [l["pick"] for l in lines if l.get("pick")]
     n = {"limits": sum(len(l["limits"]) for l in lines),
@@ -101,13 +101,13 @@ def summary(canonical: str, sheet_hash: str | None, name: str | None) -> dict:
                                                         word("picks", "pick"), n["total_cents"] / 100)}
 
 
-NOT_HER_KEY = ("unsigned", "no_key")  # refusals SIGN raises before or at the signature check (signoff/sign/verify.py)
+NOT_HER_KEY = ("unsigned", "no_key")  # refusals raised before or at the signature check (signoff/sign/verify.py)
 
 
 def refused(receipts: list) -> list:
     """Every request the server refused in this run, from the receipt chain, oldest first:
     [{n, at, request, limit_id, value, code, words, why, her_key}]. `words` is the server's own sentence and `code` its
-    own code, as the receipt holds them. `her_key`: False when the refusal is one SIGN raises before a signature has
+    own code, as the receipt holds them. `her_key`: False when the refusal is one raised before a signature has
     verified, True when it can only be raised after one has, None when the receipt does not say. The receipt does not
     record where a request came from, nor its HTTP status."""
     out = []
@@ -124,7 +124,7 @@ def refused(receipts: list) -> list:
 
 
 def compose(state: dict, canonical: str, key, receipts: list, identity_required: bool) -> dict:
-    """The proof from the engine's state, the canonical sheet, SIGN's enrolled key (or None) and the receipt chain."""
+    """The proof from the engine's state, the canonical sheet, the enrolled key (or None) and the receipt chain."""
     seal, sheet = state.get("seal") or {}, state["sheet"]
     sig = seal.get("signature") or None
     return {

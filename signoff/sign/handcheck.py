@@ -1,10 +1,10 @@
 """The hand-check sheet: 30 products across the stores, each shown as the store's own text, with three numbers
-the builder reads off it (weight capacity, seat or added height, overall width; each a number or "not stated").
-Saved to evals/handcheck.jsonl. It grades the figure reader, so the builder fills it in without seeing any
+a person reads off it (weight capacity, seat or added height, overall width; each a number or "not stated").
+Saved to evals/handcheck.jsonl. It grades the figure reader, so a person fills it in without seeing any
 model output.
 
     uv run python -m signoff.sign.handcheck        # serves http://localhost:8004/handcheck/
-or, on the main app, /handcheck/ (the SIGN router includes these routes).
+or, on the main app, /handcheck/ (`signoff.sign.api` includes these routes).
 """
 from __future__ import annotations
 
