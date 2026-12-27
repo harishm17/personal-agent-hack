@@ -58,14 +58,14 @@ def decision(evid: dict, value: bool) -> dict:
         pick = " and changed the %s pick (%s $%.2f to %s $%.2f, $%.2f more)" % (
             c["line_id"], c["one_reader"]["title"], c["one_reader"]["price_cents"] / 100,
             c["both_must_agree"]["title"], c["both_must_agree"]["price_cents"] / 100, evid["extra_cost_cents"] / 100)
-    cost = "blocked %s right figures only the reference found, moved %s candidates to unclear%s" % (
+    cost = "held back %s figures only the first reader found, moved %s candidates to unclear%s" % (
         evid.get("figures_blocked_that_only_the_reference_found"), evid.get("moved_to_unclear"), pick)
     if v == "switch back":
         name = "switch back advised (the gate is on)" if value else ("switched back" if ever_on else "not adopted")
         return {"decision": name, "decided_by": who,
-                "text": "%s: \"both must agree\" caught %s real disagreements but %s." % (name.capitalize(), evid.get("real_disagreements_caught"), cost)}
+                "text": "%s: \"both must agree\" held back %s figures the two readers read differently, but also %s." % (name.capitalize(), evid.get("real_disagreements_caught"), cost)}
     return {"decision": "kept" if value else "not adopted", "decided_by": who,
-            "text": "\"Both must agree\" caught %s real disagreements and changed no pick and no spend (it %s)." % (evid.get("real_disagreements_caught"), cost)}
+            "text": "\"Both must agree\" held back %s figures the two readers read differently and changed no pick and no spend (it %s)." % (evid.get("real_disagreements_caught"), cost)}
 
 
 MODES = {True: "both must agree", False: "disagreement blocks"}  # the engine's reading modes the gate switches between

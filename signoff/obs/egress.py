@@ -1,4 +1,4 @@
-"""The outbound ledger: one row for everything that leaves this process (stores, model providers, sponsor services).
+"""The outbound ledger: one row for everything that leaves this process (stores, model providers, other services).
 
 `record(recipient, purpose, payload, fact_classes=None)` never raises and never blocks. A row keeps who, why, how many
 bytes, the payload's SHA-256 and the fact classes it carries; never the payload itself. The guard is code, not a model:
@@ -21,6 +21,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
 LEDGER = ROOT / "data" / "egress" / "ledger.jsonl"
 CLASSES = {"limit", "home_measurement", "person", "order", "store_text", "product", "price", "none"}
 MODELS = {"anthropic", "sie", "arcee", "openai", "claude"}
+OLD_KINDS = {"sponsor service": "service"}  # the name this kind had in rows saved before December 2026
 UNITS = {"lb": r"(?:lbs?\.?|pounds?)", "in": r"(?:in\b\.?|inch(?:es)?\b|\"|”|″)",
          "gpf": r"(?:gpf\b|gallons? per flush)", "gpm": r"(?:gpm\b|gallons? per minute)"}
 _lock = threading.Lock()
@@ -105,7 +106,7 @@ def kind_of(recipient: str, sealed: dict | None = None) -> str:
         return "model"
     if (sealed or _sheet_values())["stores"] & {recipient} or re.search(r"\.(com|co|net|org)$", r):
         return "store"
-    return "sponsor service"
+    return "service"
 
 
 def _load() -> None:
@@ -115,7 +116,11 @@ def _load() -> None:
     _loaded = True
     try:
         if LEDGER.exists():
-            _rows.extend(json.loads(l) for l in LEDGER.read_text().splitlines() if l.strip())
+            for line in LEDGER.read_text().splitlines():
+                if line.strip():
+                    row = json.loads(line)
+                    row["kind"] = OLD_KINDS.get(row.get("kind"), row.get("kind"))
+                    _rows.append(row)
     except Exception:  # noqa: BLE001
         pass
 
@@ -205,7 +210,7 @@ def summary(rs: list[dict] | None = None) -> dict:
     for r in rs:
         by[r["recipient"]] = by.get(r["recipient"], 0) + 1
     return {"messages": len(rs), "by_recipient": dict(sorted(by.items(), key=lambda kv: -kv[1])),
-            "by_kind": {k: sum(1 for r in rs if r["kind"] == k) for k in ("store", "model", "sponsor service")},
+            "by_kind": {k: sum(1 for r in rs if r["kind"] == k) for k in ("store", "model", "service")},
             "to_stores": len(to_stores), "limits_in_store_messages": n("limit"),
             "home_measurements_in_store_messages": n("home_measurement"), "people_in_store_messages": n("person"),
             "blocked": sum(1 for r in rs if r.get("blocked")),

@@ -37,7 +37,7 @@ def test_rows_hold_hashes_not_payloads_and_non_store_recipients_are_not_blocked(
     assert r["kind"] == "model" and r["sealed_hits"] == [] and not r.get("blocked")
     assert "300" not in json.dumps({k: v for k, v in r.items() if k != "sealed_found_in_payload"})
     assert len(r["payload_sha256"]) == 64 and r["bytes"] == len("Weight Capacity: 300 lb.")
-    assert kind_of("senso") == "sponsor service" and kind_of("vivehealth.com") == "store"
+    assert kind_of("senso") == "service" and kind_of("vivehealth.com") == "store"
 
 
 def test_store_client_refuses_to_send_a_sealed_value(monkeypatch):

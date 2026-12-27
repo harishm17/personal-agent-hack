@@ -220,7 +220,7 @@ def _init():
     cfg = AIConfig(content_mode=ContentMode(mode), on_event_callback=delivered)
     _ai = AmplitudeAI(api_key=key, config=cfg)
     _agent = _ai.agent(AGENT_ID, user_id="signoff-demo", description="Shopping agent that buys under someone else's limits",
-                       env=config.env("SIGNOFF_ENV", "hackathon"))
+                       env=config.env("SIGNOFF_ENV", "development"))
 
 
 def _content_full() -> bool:

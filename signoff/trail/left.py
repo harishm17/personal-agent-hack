@@ -110,17 +110,16 @@ def build(sheet: dict, flow: dict, rows: list, messages: list, rule: dict = None
     for (kind, recipient), rs in by_recipient.items():
         kinds.setdefault(kind, []).append((recipient, rs))
     columns, payloads_of = [], {}
-    for kind in ("model", "store", "sponsor service"):
+    for kind in ("model", "store", "service"):
         group = sorted(kinds.get(kind) or [], key=lambda x: -len(x[1]))
-        word = {"sponsor service": "service"}.get(kind, kind)
         if kind == "store" and len(group) > GROUP_OVER:   # many stores are one column; every other party has its own
             col = "kind:%s" % kind
-            columns.append({"id": col, "label": "%d %ss" % (len(group), word), "kind": word, "group": "outside",
+            columns.append({"id": col, "label": "%d %ss" % (len(group), kind), "kind": kind, "group": "outside",
                             "payloads": sum(len(rs) for _, rs in group), "members": [name for name, _ in group]})
             payloads_of[col] = [r for _, rs in group for r in rs]
         else:
             for name, rs in group:
-                columns.append({"id": name, "label": NAMES.get(name.lower()) or name.split(":")[-1].split("/")[-1], "kind": word, "payloads": len(rs),
+                columns.append({"id": name, "label": NAMES.get(name.lower()) or name.split(":")[-1].split("/")[-1], "kind": kind, "payloads": len(rs),
                                 "group": "outside" if _outside(kind, name) else "own", "members": [name]})
                 payloads_of[name] = rs
     stores = sorted({m.get("store") for m in messages if m.get("store")})
