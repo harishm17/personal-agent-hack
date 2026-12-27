@@ -81,6 +81,12 @@ def screen():
     return FileResponse(ROOT / "web" / "screen" / "index.html")
 
 
+@app.get("/favicon.svg", include_in_schema=False)
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon():
+    return FileResponse(ROOT / "web" / "favicon.svg", media_type="image/svg+xml")
+
+
 @app.get("/phone")
 def phone():
     return RedirectResponse("/phone/")
