@@ -151,7 +151,7 @@ def enroll_code(request: Request):
     through the tunnel this answers 403 `local_only`. A new code after every reset."""
     if not _laptop_only(request):
         return JSONResponse({"error": "local_only", "detail": "The enrolment code is shown on the laptop."}, status_code=403)
-    url = config.public_url() or "http://localhost:8800"
+    url = config.public_url() or str(request.base_url).rstrip("/")  # the host and port the laptop itself is using
     return {"code": keystore.code, "enrolled": bool(keystore.key), "url": "%s/phone/?code=%s" % (url, keystore.code)}
 
 
@@ -385,9 +385,11 @@ async def issuer_request(request: Request):
 
 
 def identity_required() -> bool:
-    """On by default: the signature is refused until the signer's identity check is approved (sandbox). Switch it off
-    explicitly with PERSONA_REQUIRED=0 in the keys file."""
-    return (config.env("PERSONA_REQUIRED") or "1").strip() != "0"
+    """On by default in live mode: the signature is refused until the signer's identity check is approved (sandbox).
+    Off by default in replay, which has no keys to run the check with and makes no cart; the screen and the phone say
+    so. PERSONA_REQUIRED=1 or 0 decides it in either mode."""
+    default = "0" if config.mode() == "replay" else "1"
+    return (config.env("PERSONA_REQUIRED") or default).strip() != "0"
 
 
 def _handle_request(body: dict):

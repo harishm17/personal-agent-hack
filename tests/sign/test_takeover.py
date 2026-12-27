@@ -210,3 +210,11 @@ def test_a_relay_claim_is_attached_and_named(env, monkeypatch):
     env.client.post("/api/issuer/request", json=env.phone.request("sign_sheet", sheet_hash=env.engine.sheet_hash()))
     sig = env.engine.state["seal"]["signature"]
     assert sig["relay"]["result"] == "passed" and sig["name"] == "Dana (live human checked, sandbox)"
+
+
+def test_the_phone_link_uses_the_address_the_laptop_is_on(env, monkeypatch):
+    monkeypatch.setattr(api.config, "public_url", lambda: "")
+    got = env.client.get("http://localhost:4430/api/issuer/enroll-code").json()
+    assert got["url"] == "http://localhost:4430/phone/?code=" + got["code"]
+    monkeypatch.setattr(api.config, "public_url", lambda: "https://example.test")
+    assert env.client.get("/api/issuer/enroll-code").json()["url"].startswith("https://example.test/phone/?code=")
