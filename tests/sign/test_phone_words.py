@@ -1,12 +1,10 @@
 """The phone shows the same short grouped code as the laptop, and no internal id (reviews of 15:08)."""
-import json
 import re
-import subprocess
 
 from signoff.sign import senso
 
 from .sheet4_state import build
-from .standin import ROOT
+from .standin import ROOT, run_node
 
 HTML = (ROOT / "web" / "phone" / "index.html").read_text()
 
@@ -14,9 +12,7 @@ HTML = (ROOT / "web" / "phone" / "index.html").read_text()
 def node(expr):
     fn = HTML.split("/* the fingerprint as the laptop")[1].split("/* ---------- boot")[0]
     fn = fn.split("*/", 1)[1]
-    out = subprocess.run(["node", "-e", "const esc=(s)=>String(s??'');" + fn + "\nconsole.log(JSON.stringify(%s))" % expr], capture_output=True, text=True, timeout=20)
-    assert out.returncode == 0, out.stderr
-    return json.loads(out.stdout)
+    return run_node("const esc=(s)=>String(s??'');" + fn + "\nconsole.log(JSON.stringify(%s))" % expr)
 
 
 def test_the_code_is_the_laptops_short_grouped_form():

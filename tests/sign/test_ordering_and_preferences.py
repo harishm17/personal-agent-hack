@@ -1,13 +1,12 @@
 """The phone names the ordering the shopper chose and lists preferences as preferences; a changed ordering is caught
 by the hash the phone signed."""
 import json
-import subprocess
 
 from signoff.engine import state as engine_state
 
 from .conftest import _make_env
 from .sheet4_state import build
-from .standin import ROOT, FakeEngine
+from .standin import ROOT, FakeEngine, run_node
 
 
 def phone_js(expr, state, canon_rule=None):
@@ -15,9 +14,7 @@ def phone_js(expr, state, canon_rule=None):
     fn = html.split("/* ordering-and-preferences:start */")[1].split("/* ordering-and-preferences:end */")[0]
     prelude = ("const esc=(s)=>String(s??'').replace(/[&<>\"]/g,'');const fmt=(v)=>String(v);const OPS={'>=':'at least','<=':'at most'};"
                "const LIM=()=>'limit';let state=%s;const shopperName=()=>state.sheet.shopper.name;" % json.dumps(state))
-    out = subprocess.run(["node", "-e", prelude + fn + "\nconsole.log(JSON.stringify(%s))" % expr], capture_output=True, text=True, timeout=20)
-    assert out.returncode == 0, out.stderr
-    return json.loads(out.stdout)
+    return run_node(prelude + fn + "\nconsole.log(JSON.stringify(%s))" % expr)
 
 
 STATE = {"sheet": {"shopper": {"name": "Elena"}, "pick_rule": {"id": "best_reviewed", "label": "the best reviewed that passes", "set_by": "Elena"},

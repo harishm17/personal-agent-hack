@@ -1,11 +1,10 @@
 """The independent review's holes in the approver path (H3 and H6 in docs/approver-review.md)."""
 import json
-import subprocess
 
 from signoff.sign import persona
 
 from .test_persona import FakePersona
-from .standin import ROOT
+from .standin import ROOT, run_node
 
 
 def configured(monkeypatch):
@@ -53,10 +52,7 @@ def test_the_sign_button_is_armed_only_for_the_sheet_she_saw():
     html = (ROOT / "web" / "phone" / "index.html").read_text()
     fn = html.split("/* arm:start */")[1].split("/* arm:end */")[0]
     def armed(*args):
-        out = subprocess.run(["node", "-e", fn + "\nconsole.log(JSON.stringify(armed(%s)))" % ",".join(json.dumps(a) for a in args)],
-                             capture_output=True, text=True, timeout=20)
-        assert out.returncode == 0, out.stderr
-        return json.loads(out.stdout)
+        return run_node(fn + "\nconsole.log(JSON.stringify(armed(%s)))" % ",".join(json.dumps(a) for a in args))
     assert armed(1000, 5000, "h1", "h1") is True
     assert armed(1000, 5000, "h1", "h2") is False         # the sheet changed after the first tap
     assert armed(6000, 5000, "h1", "h1") is False         # four seconds passed

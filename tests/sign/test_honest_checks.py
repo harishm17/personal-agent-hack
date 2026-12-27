@@ -1,9 +1,10 @@
 """The phone and the seal say a check happened only when a verdict for the signed hash exists."""
 import json
 import pathlib
-import subprocess
 
 from signoff.sign import api, persona, senso
+
+from .standin import run_node
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
 
@@ -11,10 +12,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
 def text_for(signature, word="order"):
     html = (ROOT / "web" / "phone" / "index.html").read_text()
     fn = html.split("/* senso-seal-text:start */")[1].split("/* senso-seal-text:end */")[0]
-    out = subprocess.run(["node", "-e", fn + "\nconsole.log(JSON.stringify(sensoSealText(%s, %s)))" % (json.dumps(signature), json.dumps(word))],
-                         capture_output=True, text=True, timeout=20)
-    assert out.returncode == 0, out.stderr
-    return json.loads(out.stdout)
+    return run_node(fn + "\nconsole.log(JSON.stringify(sensoSealText(%s, %s)))" % (json.dumps(signature), json.dumps(word)))
 
 
 def sign(env):

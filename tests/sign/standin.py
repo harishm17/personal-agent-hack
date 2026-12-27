@@ -4,8 +4,22 @@ import copy
 import hashlib
 import json
 import pathlib
+import shutil
+import subprocess
+
+import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
+
+
+def run_node(code: str):
+    """A piece of a page's own JavaScript, run by node; the JSON it prints. The test is skipped where node is missing."""
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed: the page's own JavaScript was not run here")
+    out = subprocess.run([node, "-e", code], capture_output=True, text=True, timeout=20)
+    assert out.returncode == 0, out.stderr
+    return json.loads(out.stdout)
 
 
 class FakeEngine:
