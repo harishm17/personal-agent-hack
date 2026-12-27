@@ -78,3 +78,19 @@ a.pill:hover { border-color: var(--dot); color: var(--t1); }
 .top { view-transition-name: topbar; }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 180ms; animation-timing-function: ease-out; }
 ::view-transition-old(topbar), ::view-transition-new(topbar) { animation: none; mix-blend-mode: normal; }
+
+/* phones and narrow windows, on every page: the bar takes the rows it needs (name and list, the views, the status), and
+   anything too wide to fold scrolls inside its own box, whose border shows that there is more */
+@media (max-width: 900px) {
+  .top { height: auto; flex-wrap: wrap; gap: 0 0.75rem; padding: 0.25rem 1rem; white-space: normal; }
+  .top .brand, .top .sheet, .top .sheetmenu { padding-block: 0.5rem; }
+  .top .sheet, .top .sheetmenu { flex: 1 1 0; min-width: 0; text-align: left; }
+  .top .sheetmenu .sheet { padding-block: 0; }
+  .tabs { flex: 1 1 100%; flex-wrap: wrap; gap: 0; margin-inline: -0.5rem; border-block: 1px solid var(--line); }
+  .tabs a { min-height: 2.75rem; }
+  .top .grow { display: none; }
+  .top .pill { margin-block: 0.5rem; }
+  .top .total { margin-left: auto; padding-block: 0.625rem; }
+  .menu { max-width: calc(100vw - 2rem); }
+  .menu button { white-space: normal; min-height: 2.75rem; align-items: center; }
+}

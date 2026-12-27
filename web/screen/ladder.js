@@ -173,9 +173,14 @@ setInterval(() => { if (!live && !document.hidden) load(); }, 2000);
 let resizeTimer = null;
 addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { if (state) { last.quiet = true; render(); } }, 150); });
 addEventListener("wheel", (e) => { if (e.target.closest && e.target.closest("#rows")) ui.scrolled = true; }, { passive: true });
-addEventListener("hashchange", () => { ui.drawer = null; ui.show = null; ui.open.clear(); render(); loadAux(); });
+addEventListener("hashchange", () => {
+  ui.drawer = null; ui.show = null; ui.open.clear(); render(); loadAux();
+  if (stacked()) q("#list").scrollIntoView();             // the item just chosen is under the order, out of sight on a phone
+});
 
 // ---------- the model of one item ----------
+/** One column that the page scrolls (ladder.css): the parts are then as tall as what they hold. */
+const stacked = () => innerWidth <= 900;
 const theLine = () => state.lines.find((l) => l.line_id === location.hash.slice(1)) || state.lines[0];
 const sheetLineOf = (line) => state.sheet.lines.find((l) => l.id === line.line_id);
 const needsDelivery = () => /delivery/.test(state.sheet.pick_rule.id || "");
@@ -290,7 +295,7 @@ function render() {
     if (justSigned) signedMotion();
   }
   if (opening) ui.scrolled = false;
-  if (opening || pickId !== last.pick || !ui.scrolled) q("#rows > .rowx.picked")?.scrollIntoView({ block: "nearest" });    // the recommended row is never cut by the fold
+  if (!stacked() && (opening || pickId !== last.pick || !ui.scrolled)) q("#rows > .rowx.picked")?.scrollIntoView({ block: "nearest" });    // the recommended row is never cut by the fold
   rollChanges(!opening && !last.quiet);
   Object.assign(last, { line: id, pick: pickId, signed: !!state.seal.signed, quiet: false });
 }
@@ -367,12 +372,12 @@ function toolRows() {
     route: x.source || x.route || "", detail: x.detail || x.note || "", basis: x.basis || "", ok: x.ok !== false })).filter((x) => x.name);
 }
 function toolsSheet() {
-  const rows = toolRows();
+  const rows = toolRows(), absent = (aux.tools && aux.tools.absent) || [];
   return `<h2>Tools at work</h2>
     ${rows.map((r, i) => `<button class="tool" data-toggle="tool:${i}" aria-expanded="${ui.open.has("tool:" + i)}">
       <span class="tn"><i class="tm ${r.ok ? "ok" : ""}"></i>${esc(r.name)}</span><span class="tv">${r.number !== "" ? `<b>${esc(r.number)}</b> ` : ""}${esc(r.words)}</span></button>
       ${ui.open.has("tool:" + i) ? `<p class="small tooldetail">${r.job ? `<b>${esc(r.job)}.</b> ` : ""}${esc(r.detail)}${r.basis ? ` <span class="faint">${esc(cap(r.basis))}.</span>` : ""}${r.route ? `<br><code>${esc(r.route)}</code>` : ""}</p>` : ""}`).join("")}
-`;
+    ${absent.length ? `<h3>Not used in this run</h3><ul class="absent">${absent.map((x) => `<li><span>${esc(x.tool)}</span><span class="muted">${esc(x.why)}</span></li>`).join("")}</ul>` : ""}`;
 }
 
 // ---------- how the agent got here: the run replayed (the graph page, embedded), then back to the list ----------
@@ -414,7 +419,7 @@ function stepList(line, pick) {
     { id: "checked", label: "Checked", small: `${line.candidates.filter((c) => c.status !== "inside").length} rejected`, done: state.lines.some((l) => l.candidates.length > 0), k: "step.rej" },
     { id: "picked", label: "Picked", small: pick || state.total_cents ? `${n_(state.lines.filter((l) => l.pick).length, "item", "items")} · ${money(state.total_cents)}` : "nothing passes", done: !!pick, k: "step.pick" },
     { id: "signs", label: `${cap(sheet.issuer.role || "approver")} signs`, small: seal.signed ? `signed by ${sheet.issuer.name}` : "next · on the phone", done: !!seal.signed },
-    { id: "carts", label: "Carts", small: isReplay() ? "none made in replay" : cartsMade().length ? `${cartsMade().length} created` : "none exist yet", done: cartsMade().length > 0 },
+    { id: "carts", label: "Carts", small: isReplay() ? "none made in replay" : cartsMade().length ? `${cartsMade().length} created` : "none exist yet", done: cartsMade().length > 0 || (isReplay() && !!seal.signed) },
   ];
 }
 
@@ -422,7 +427,8 @@ function renderSteps(line, pick) {
   const steps = stepList(line, pick), current = state.seal.signed ? -1 : steps.findIndex((s) => !s.done);
   const replayBtn = aux.embed ? `<button class="replaybtn" data-replay title="How the agent got here: replay the run">▶ Replay the run</button>` : "";
   q("#steps").innerHTML = replayBtn + steps.map((s, i) => `<button class="step ${s.done ? "done" : "todo"}${i === current ? " now" : ""}${s.id === "signs" || s.id === "carts" ? " key" : ""}" data-open="step:${s.id}" ${i === current ? 'aria-current="step"' : ""}>
-    <span class="n">${s.done ? "✓" : i + 1}</span><span class="t"><span class="l">${esc(s.label)}</span><small ${s.k ? `data-k="${s.k}"` : ""}>${esc(s.small)}</small></span></button>`).join("");
+    <span class="n">${s.done ? "✓" : i + 1}</span><span class="t"><span class="l">${esc(s.label)}</span><small ${s.k ? `data-k="${s.k}"` : ""}>${esc(s.small)}</small></span></button>`).join("")
+    + `<p class="stepnow">${current >= 0 ? `Step ${current + 1} of ${steps.length}: <b>${esc(steps[current].label)}</b> · ${esc(steps[current].small)}` : `<b>Signed by ${esc(state.sheet.issuer.name)}</b> · ${steps.filter((s) => s.done).length} of ${steps.length} steps done`}</p>`;
 }
 
 // ---------- left: the list, as a document someone wrote ----------
@@ -563,12 +569,13 @@ function foldSummary(rows) {
 function rowHtml(c, line, pick, limits) {
   const v = verdict(c, line, pick), fail = c.status === "struck" ? -1 : firstFail(c);
   const cells = c.checks.map((ch, i) => {
+    const label = limits[i] ? `<span class="cl">${esc(limitHead(limits[i]).name)}</span>` : "";      // shown where the rows are cards and have no column heads
     if (fail >= 0 && i > fail) return `<span class="cell skip">—</span>`;
-    if (isUnclear(c, ch)) return `<span class="cell"><span class="chip unclear">${esc((statedText(ch, c) || "unclear").replace(/ no unit$/, " ?"))}</span></span>`;
-    if (ch.state === "not_stated") return `<span class="cell"><span class="chip none">not stated</span></span>`;
+    if (isUnclear(c, ch)) return `<span class="cell">${label}<span class="chip unclear">${esc((statedText(ch, c) || "unclear").replace(/ no unit$/, " ?"))}</span></span>`;
+    if (ch.state === "not_stated") return `<span class="cell">${label}<span class="chip none">not stated</span></span>`;
     const several = severalHtml(ch);
-    if (several) return `<span class="cell">${several}</span>`;
-    return `<span class="cell ${ch.pass ? "" : "bad"}">${esc(statedText(ch))}</span>`;
+    if (several) return `<span class="cell">${label}<span>${several}</span></span>`;
+    return `<span class="cell ${ch.pass ? "" : "bad"}">${label}${esc(statedText(ch))}</span>`;
   }).join("");
   const option = c.product.variant_title && !/^default/i.test(c.product.variant_title) ? `${c.product.variant_title} · ` : "";
   const img = c.product.image_url ? `<img src="${esc(c.product.image_url)}" alt="" loading="lazy" width="44" height="44" onerror="this.outerHTML='<span class=ph></span>'">` : `<span class="ph" aria-hidden="true"></span>`;
@@ -593,7 +600,7 @@ function renderList(line, pick) {
   const rejectedBefore = before.filter((c) => c.status !== "inside").length, also = after.filter((c) => c.status === "inside").length;
   // as many rows as fit around the pick without scrolling (one to eight), the rest behind a fold line
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize), room = q("#list").clientHeight - (innerWidth < 1180 ? 13.5 : 9.2) * rem;
-  const fit = Math.max(innerWidth < 1180 ? 0 : 1, Math.min(8, Math.floor((room - 5.4 * rem - 5.6 * rem) / (4.7 * rem))));
+  const fit = stacked() ? 2 : Math.max(innerWidth < 1180 ? 0 : 1, Math.min(8, Math.floor((room - 5.4 * rem - 5.6 * rem) / (4.7 * rem))));
   let fold = before.length > fit && !ui.open.has("above") && at >= 0 ? before.length - fit : 0;
   // while the old pick says "was picked" it stays in view: if it sits in a folded part, it is shown beside the fold line
   const pinned = fold && ui.was ? before.slice(0, fold).filter((c) => c.id === ui.was.id) : [];
@@ -1145,6 +1152,7 @@ document.addEventListener("click", (e) => {
   last.quiet = true;
   render();
   if (ui.drawer === "shopper") q("#sayText")?.focus();
+  if (stacked() && t.classList.contains("rowx")) q("#side .why")?.scrollIntoView();      // why this one is under the rows
 });
 addEventListener("keydown", (e) => {
   if (e.key === "Escape" && !q("#replay").hidden) return closeReplay();

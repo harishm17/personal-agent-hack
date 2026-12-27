@@ -489,7 +489,10 @@ function go(k, instant = false) {
 export function mount(host, data, hooks, opts = {}) {
   if (X) halt();                                                     // one canvas, one clock
   host.innerHTML = "";
-  const cw = host.clientWidth, ch = host.clientHeight, DW = Math.max(cw, px(1036)), DH = Math.max(ch, px(580));
+  // on a phone the drawing keeps a readable size and its frame scrolls sideways; elsewhere it is fitted to its place
+  const wide = innerWidth <= 900, cw = wide ? Math.max(host.clientWidth, px(880)) : host.clientWidth, DW = Math.max(cw, px(1036));
+  const ch = wide ? Math.round(px(580) * cw / DW) : host.clientHeight, DH = Math.max(ch, px(580));
+  host.tabIndex = wide ? 0 : -1;
   const svg = el("svg", { class: "xp", width: cw, height: ch, viewBox: `0 0 ${DW} ${DH}`, preserveAspectRatio: "xMinYMin meet" });
   host.appendChild(svg);
   X = { host, svg, data, hooks, W: DW - px(4), H: DH - px(24), sel: null, motion: opts.motion !== false, lineEls: [], textEls: [],
