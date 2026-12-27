@@ -8,13 +8,13 @@ import json
 import pathlib
 import secrets
 
-from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
+from signoff import config  # noqa: F401  (loads the keys files into the environment before any other module reads it)
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-load_dotenv(ROOT / ".env")
 
 app = FastAPI(title="Sign-Off")
 
