@@ -53,6 +53,7 @@
   button.act.big { width:100%; }
   button.act.danger { color:var(--bad); border-color:var(--bad); }
   button.act:disabled { opacity:.4; }
+  .dock .why { text-align:center; color:var(--t1); }
   button.link { border:0; background:none; padding:0; color:var(--t1); font:500 14px/20px var(--f); text-decoration:underline; text-underline-offset:3px; }
   button:focus-visible, input:focus-visible, summary:focus-visible, a:focus-visible { outline:2px solid var(--t1); outline-offset:2px; border-radius:4px; }
   .asks { display:flex; flex-direction:column; gap:8px; } .asks:empty { display:none; }
@@ -419,6 +420,10 @@ function renderSheet() {
   const per = persona || (issuer && issuer.persona) || { label: "identity not checked" };
   const sl = sensoLine(), c = canon.obj;
   const buyable = c.lines.filter((L) => L.status === "ready" || L.status === "next_candidate").length;
+  // why the button is off, in words beside it; the server refuses these too
+  const open = (state && state.unconfirmed_facts) || [];
+  const why = !canon.match ? "The code above does not match the one the server sent." : !buyable ? "Nothing on this sheet passes yet, so there is nothing to sign."
+    : open.length ? `You can sign once ${shopperName()} confirms ${open.length === 1 ? "this measurement" : "these measurements"}: ${open.map((f) => f.label).join(", ")}.` : "";
   show(c.lines.map((L) => itemCard(L, c)).join("") +
     `<div class="card"><div class="stack"><div class="cap">${esc(V("total", isReplay() ? "Total" : "Total in carts"))}</div><div class="total">${money(c.total_cents)}</div><div class="sub">${esc(ruleText(c))}</div></div>
     <div class="rule"></div>
@@ -431,7 +436,8 @@ function renderSheet() {
     <div class="stack"><div class="cap">What you sign</div><details><summary>Full code and key</summary><div class="hash">${esc(canon.hash)}</div><div class="sub">Signing key ${esc(issuer.key_id.slice(0, 6))}</div></details>
     <div class="sub" style="color:${canon.match ? "var(--ok)" : "var(--bad)"}">${canon.match ? "✓ Same code as the laptop. This phone worked it out from the sheet above." : "This phone computed a different hash from the one the server sent. It will not sign."}</div></div></div>
     <div class="dock"><div class="code">${esc(shortCode(canon.hash))}</div>
-    <button class="act primary big ${armed(Date.now(), armedUntil, armedHash, hashNow()) ? "armed" : ""}" id="sign" ${canon.match && buyable ? "" : "disabled"}>${armed(Date.now(), armedUntil, armedHash, hashNow()) ? "Tap again to sign" : "Sign"}</button>
+    <button class="act primary big ${armed(Date.now(), armedUntil, armedHash, hashNow()) ? "armed" : ""}" id="sign" ${why ? 'disabled aria-describedby="signwhy"' : ""}>${armed(Date.now(), armedUntil, armedHash, hashNow()) ? "Tap again to sign" : "Sign"}</button>
+    ${why ? `<div class="sub why" id="signwhy">${esc(why)}</div>` : ""}
     ${signNote ? `<div class="sub" style="color:var(--bad)">Not signed: ${esc(signNote)}</div>` : ""}</div>`);
   main.querySelectorAll("details[data-why]").forEach((d) => { d.open = openWhy.has(d.dataset.why); d.addEventListener("toggle", () => (d.open ? openWhy.add(d.dataset.why) : openWhy.delete(d.dataset.why))); });
   ensureSenso();
