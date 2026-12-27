@@ -67,13 +67,62 @@ path was attacked and what it does not protect against.
 
 `scripts/signer.py` makes the same signed requests from the command line, for testing without a phone.
 
+## Routes
+The pages are `/` (the shopper's screen), `/phone/` (the approver), `/seal/` (check the signature), `/trail/` (the run's records),
+`/graph/`, `/talk/` (messages to the stores' agents) and `/relay/`. They draw everything from these routes:
+
+| Route | What it does |
+|---|---|
+| `GET /api/state` | The whole run: sheet, candidates, picks and seal |
+| `GET /api/events` | Server-sent events, `{"type": "state", "version": n}` after every change; the pages then fetch the state again |
+| `GET /api/health` | Which parts of the app loaded, and which failed |
+| `GET /api/sheet/canonical` | `{canonical, sheet_hash}`: the text that is signed and its fingerprint |
+| `GET /api/sheets`, `POST /api/admin/use-sheet` `{sheet_id}` | The example orders; switch to another one and start again |
+| `POST /api/shopper/fact` `{fact_id, value}`, `POST /api/shopper/confirm` `{fact_id}` | Change or confirm a measurement |
+| `POST /api/shopper/choose` `{line_id, candidate_id}` | Choose another product that passes; `null` goes back to the ordering's pick |
+| `POST /api/shopper/pick_rule` `{id}` | Change the ordering |
+| `POST /api/shopper/say` `{text}` | Chat with the agent; answers `{reply, refused, tool_calls}` |
+| `POST /api/shopper/ask-change`, `GET /api/asks` | Ask the approver to move a limit; the asks so far |
+| `GET /api/issuer/enroll-code`, `POST /api/issuer/enroll` `{code, name, public_key_jwk}` | The one-time code and link; enrol the approver's phone |
+| `POST /api/issuer/request` `{payload, sig, key_id}` | The only way to change a limit, strike a product or sign |
+| `GET /api/issuer/status`, `/api/issuer/persona/status`, `/api/issuer/relay/status` | The enrolled key and the identity checks |
+| `GET /api/senso/checks`, `POST /api/senso/run` | The check of the sheet against the written order |
+| `GET /api/seal/proof` | What `/seal/` needs to check the signature: signed text, signature, public key, refused requests |
+| `GET /api/receipts`, `GET /api/receipts/verify` | The hash-chained log, and the same log checked again from disk |
+| `GET /api/trail`, `/api/trail/left`, `/api/egress`, `/api/tools`, `/api/reads/ledger` | What happened, what left the process, and which tools did it |
+| `GET /api/sql/passing-box?line_id=` | The limit test as one SQL statement (needs SingleStore) |
+| `POST /api/admin/refresh-pool`, `POST /api/admin/reset` | Fetch the stores again (replay reads the saved replies); clear the run |
+
+The other routes serve one page or service each: `/api/graph`, `/api/talk`, `/api/memory`, `/api/reviews`, `/api/airbyte`, `/api/drill`,
+`/api/gate`, `/api/obs` and `/api/handcheck`. A `POST` that acts as the shopper or changes the app's settings is refused when it comes
+through a tunnel; `LOCAL_ONLY` in `signoff/app.py` is the list.
+
+## Data formats
+The first sheet's files are in the folders named here. Other sheets keep theirs under `data/<sheet id>/` and `data/figures/<sheet id>/`,
+or name the sheet whose files they share in `data_from` (`signoff/engine/paths.py`).
+
+- **Sheet**, `sheets/<id>.json`: the order's `lines`, the `shopper_facts` (measurements), the stores and the ordering. A limit has
+  `terms` (added together; each is a store's figure or a measurement), `op` (`>=`, `<=` or `==`) and `bound` (a value the approver set,
+  or a measurement).
+- **Product pages**, `data/pool/<store>.json`: a list with `store`, `product_id`, `variant_id`, `title`, `price_cents`, `url`, `text`,
+  `fetched_at`, `product_key`, `line_ids` and `options`. `text` is the page as the readers saw it. `product_key` names the product
+  whatever the store or variant, which is what a strike removes.
+- **Figures**, `data/figures/<store>.json`: a list with `store`, `product_id`, `variant_id`, `figure`, `kind`, `value`, `low`, `high`,
+  `unit`, `quote`, `start`, `end`, `extractor`, `agreed_by` and `span_found_in_text`. `text[start:end]` of the product page is exactly
+  `quote`. `kind` is `single`, `spread` ("adds 5 to 5.5 in") or `adjustable` ("16 to 21 in").
+- **Store answers**, `data/store_answers/<store>.json`: the question asked, the answer, and the delivery time and return terms quoted from it.
+- **State**, `GET /api/state`: `mode` is `replay`, `live`, or `fixture` when there are no saved pages. Each of `lines` has a `status` (`ready`,
+  `next_candidate` after a strike, `pick_up` for something bought locally, or `open` when nothing can be picked), the `pick`, and its
+  `candidates`. A candidate's `status` is `inside`, `outside`, `not_stated`, `unclear` or `struck`, with the `reason` and every check.
+
 ## Running it live
 Live mode needs the keys in `.env.example` and a public https address, because the stores fetch the agent's profile from
 `PUBLIC_URL/profile/agent-v1.json` and the approver's phone needs https. A tunnel is enough:
 ```bash
 cloudflared tunnel --url http://127.0.0.1:8800
 ```
-Put the address it prints in `.env` as `PUBLIC_URL` and start the app again, without `SIGNOFF_MODE=replay`.
+Put the address it prints in `.env` as `PUBLIC_URL` and start the app again, without `SIGNOFF_MODE=replay`. A variable set on the command
+line wins over `.env`, and `.env` wins over the optional keys file in the home folder (`signoff/config.py`).
 
 A request that arrives through a tunnel cannot reset the app, act as the shopper or read the enrolment code. The app knows a tunnel by
 the headers it adds (`cf-connecting-ip`, `x-forwarded-for`), so do not expose the port through a plain port forward. Setting
