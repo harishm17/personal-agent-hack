@@ -9,6 +9,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import os
 import pathlib
 import re
 import secrets
@@ -121,14 +122,27 @@ class KeyStore:
         except Exception:  # noqa: BLE001
             self.key, self.code = None, ""
 
-    def _save(self) -> None:
+    def _save(self) -> bool:
+        """Replaces the file whole, so a crash leaves the old one or the new one. False when it could not be written:
+        the copy in memory still works until a restart."""
         if not self.path:
-            return
+            return True
+        part = self.path.with_suffix(".part")
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True)
-            self.path.write_text(json.dumps({"code": self.code, "key": self.key.__dict__ if self.key else None}))
+            with part.open("w") as f:
+                f.write(json.dumps({"code": self.code, "key": self.key.__dict__ if self.key else None}))
+                f.flush()
+                os.fsync(f.fileno())
+            part.replace(self.path)
+            folder = os.open(self.path.parent, os.O_RDONLY)  # the swap itself is on disk only once the folder is
+            try:
+                os.fsync(folder)
+            finally:
+                os.close(folder)
+            return True
         except OSError:
-            pass  # the in-memory copy still works
+            return False
 
     def enroll(self, jwk: dict, name: str, now: str, code: str = "") -> IssuerKey:
         with self.lock:
@@ -144,15 +158,18 @@ class KeyStore:
             public_key_from_jwk(jwk)
             self.wrong = 0
             self.key = IssuerKey(key_id_for(jwk), (name or "Issuer").strip()[:60] or "Issuer", clean_jwk(jwk), now)
-            self._save()
+            if not self._save():
+                self.key = None  # a key that a restart would lose is not enrolled
+                raise Refused("not_recorded", "the key could not be saved, so it was not enrolled; try again", 503)
             return self.key
 
-    def reset(self) -> None:
+    def reset(self) -> bool:
+        """False when the file still holds the old key, which a restart would bring back."""
         with self.lock:
             self.key = None
             self.code = self._new_code()
             self.wrong, self.locked_until = 0, 0.0
-            self._save()
+            return self._save()
 
     def update(self, **fields) -> None:
         with self.lock:
@@ -165,7 +182,7 @@ class KeyStore:
 def verify_request(store: KeyStore, body: dict, sheet_id: str | None = None, current_hash: str | None = None) -> dict:
     """Checks one signed request and returns the parsed payload. `last_seq` is advanced as soon as the signature
     and the sequence number hold, so the same request can never be applied twice and one refused for a stale hash
-    can never be sent again. Raises `Refused` with a stable code otherwise."""
+    can never be sent again. The number is on disk before the request is acted on. Raises `Refused` with a stable code otherwise."""
     unsigned = Refused("unsigned", "not signed by the approver's key", 401)   # one answer, whatever the reason
     if not isinstance(body, dict) or not body.get("payload") or not body.get("sig"):
         raise unsigned
@@ -202,7 +219,9 @@ def verify_request(store: KeyStore, body: dict, sheet_id: str | None = None, cur
         # A request the key really signed is spent from here on, accepted or refused: one refused for the wrong
         # sheet or a stale hash must not become valid later, when the sheet is back where it was, with nobody tapping.
         key.last_seq = seq
-        store._save()
+        if not store._save():
+            # After a restart the old number would be read back and this request would pass again, so it does nothing.
+            raise Refused("not_recorded", "the request could not be recorded, so nothing was done; sign again", 503)
         if sheet_id is not None and payload.get("sheet_id") != sheet_id:
             raise Refused("wrong_sheet", "the request is for another sheet", 409)
         if payload["type"] == "sign_sheet" and current_hash is not None and payload.get("sheet_hash") != current_hash:

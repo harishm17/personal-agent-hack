@@ -683,7 +683,7 @@ async def shopper_ask_change(request: Request):
 def admin_reset():
     ensure_watcher()
     with _lock:
-        keystore.reset()
+        saved = keystore.reset()
         persona.reset()
         senso.reset()
         asks.reset()
@@ -693,4 +693,6 @@ def admin_reset():
             _push_issuer_key(engine)
         except ModuleNotFoundError:
             result = None
+        if not saved:
+            return _fail(Refused("not_recorded", "the key is cleared, but a restart would bring it back: its file could not be written", 503))
         return {"ok": True, "state_version": result.get("version") if isinstance(result, dict) else None}

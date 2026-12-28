@@ -337,10 +337,14 @@ function sheetMenu() {
 }
 async function startOver() {                             // a new run of the same sheet: the signature and the phone's key are cleared
   const res = await fetch("/api/admin/reset", { method: "POST" }).catch(() => null);
-  if (!res || !res.ok) return;
-  Object.assign(ui, { drawer: null, show: null, was: null });
-  raw = "";
-  await load();
+  const out = res ? await res.json().catch(() => ({})) : {};
+  const cleared = !!res && (res.ok || out.error === "not_recorded");  // cleared here, but the key's file still holds the old one
+  if (cleared) {
+    Object.assign(ui, { drawer: null, show: null, was: null });
+    raw = "";
+    await load();
+  }
+  if (!res || !res.ok) toast(q("[data-menu]") || q("#top"), esc(out.detail || "Could not start over"));
 }
 async function useSheet(id, confirmed) {
   if (id === state.sheet.id) { ui.menu = false; ui.confirm = null; last.quiet = true; return render(); }
