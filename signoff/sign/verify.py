@@ -135,6 +135,11 @@ class KeyStore:
                 f.flush()
                 os.fsync(f.fileno())
             part.replace(self.path)
+            folder = os.open(self.path.parent, os.O_RDONLY)  # the swap itself is on disk only once the folder is
+            try:
+                os.fsync(folder)
+            finally:
+                os.close(folder)
             return True
         except OSError:
             return False
