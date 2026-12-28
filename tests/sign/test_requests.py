@@ -1,9 +1,13 @@
 """Forged, replayed, stale and unsigned requests are refused; a good one reaches the engine and the stores."""
 import json
 
+import pytest
 from cryptography.hazmat.primitives.asymmetric import ec
 
 from signoff.sign import api, senso
+from signoff.sign.verify import KeyStore, Refused, verify_request
+
+from .conftest import Phone
 
 LIMIT = {"limit_id": "L2.height", "value": 20.0}
 
@@ -258,3 +262,29 @@ def test_the_approver_cannot_sign_over_a_measurement_its_owner_has_not_confirmed
     assert signed.status_code == 200 and signed.json()["applied"] == "sign_sheet"
     limit = post(env, env.phone.request("set_limit", **LIMIT))                           # (already signed: refused as before)
     assert limit.status_code == 409
+
+
+def test_a_request_that_cannot_be_recorded_does_nothing(tmp_path):
+    """Its number has to be on disk first: after a restart the old number is read back, and the request would pass again."""
+    phone = Phone()
+    store = KeyStore(tmp_path / "keystore.json")
+    phone.key_id = store.enroll(phone.jwk, "Dana", "2026-11-20T12:00:00Z", store.code).key_id
+    first, second = phone.request("sign_sheet"), phone.request("sign_sheet")
+    assert verify_request(store, first)["seq"] == 1
+    with pytest.raises(Refused, match="last one"):
+        verify_request(KeyStore(store.path), first)
+
+    (tmp_path / "file").write_text("")
+    store.path = tmp_path / "file" / "keystore.json"  # no folder can be made there
+    with pytest.raises(Refused) as refused:
+        verify_request(store, second)
+    assert refused.value.code == "not_recorded"
+
+
+def test_a_key_that_cannot_be_saved_is_not_enrolled_and_a_reset_says_so(env, tmp_path):
+    (tmp_path / "file").write_text("")
+    api.keystore.path = tmp_path / "file" / "keystore.json"
+    assert env.client.post("/api/admin/reset").status_code == 503
+    with pytest.raises(Refused, match="not enrolled"):
+        api.keystore.enroll(Phone().jwk, "Dana", "2026-11-20T12:00:00Z", api.keystore.code)
+    assert api.keystore.key is None
